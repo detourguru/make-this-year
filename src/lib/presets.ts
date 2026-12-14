@@ -13,15 +13,36 @@ export interface PaperPreset {
   h: number;
   /** 화면용 픽셀 [가로, 세로] */
   px?: [number, number];
+  /** 화면용: 기기 화면에서 가려지는 위·아래 영역 (기기 고유 방향 기준) */
+  safe?: SafeArea;
 }
 
-const screen = (id: string, label: string, w: number, h: number): PaperPreset => ({
+/** 화면 위·아래에서 시스템 UI가 덮는 높이(화면 높이 대비 비율)와 미리보기에 표시할 이름 */
+export interface SafeArea {
+  top: number;
+  bottom: number;
+  topLabel: string;
+  bottomLabel: string;
+}
+
+/**
+ * 잠금 화면: 위는 상태 막대·날짜·시계·위젯, 아래는 손전등·카메라 버튼과 홈 막대.
+ * (iPhone 16 Pro 874pt 기준 시계·위젯이 약 210pt, 버튼이 아래 약 95pt)
+ */
+export const PHONE_SAFE: SafeArea = { top: 0.24, bottom: 0.11, topLabel: "시계·위젯", bottomLabel: "손전등·카메라 버튼" };
+/** macOS: 위 메뉴 막대(노치 포함 약 37pt), 아래 Dock(기본 크기 약 80pt). 1280×832pt 기준 */
+export const MAC_SAFE: SafeArea = { top: 0.045, bottom: 0.1, topLabel: "메뉴 막대", bottomLabel: "Dock" };
+/** 일반 노트북(Windows 작업 표시줄 48px/1080, macOS Dock도 대부분 덮이게 조금 넉넉히) */
+export const LAPTOP_SAFE: SafeArea = { top: 0, bottom: 0.08, topLabel: "", bottomLabel: "작업 표시줄·Dock" };
+
+const screen = (id: string, label: string, w: number, h: number, safe: SafeArea): PaperPreset => ({
   id,
   label,
   group: "screen",
   w: pxToMm(w),
   h: pxToMm(h),
   px: [w, h],
+  safe,
 });
 
 export const PAPER_PRESETS: PaperPreset[] = [
@@ -31,10 +52,10 @@ export const PAPER_PRESETS: PaperPreset[] = [
   { id: "postcard", label: "엽서", group: "print", w: 100, h: 148 },
   { id: "desk", label: "탁상용", group: "print", w: 210, h: 150 },
   { id: "custom", label: "직접 입력 (mm)", group: "print", w: 0, h: 0 },
-  screen("iphone-pro", "iPhone 16·17 Pro", 1206, 2622),
-  screen("galaxy-s25", "Galaxy S25", 1080, 2340),
-  screen("macbook-air-13", "MacBook Air 13″", 2560, 1664),
-  screen("laptop-fhd", "노트북 FHD", 1920, 1080),
+  screen("iphone-pro", "iPhone 16·17 Pro", 1206, 2622, PHONE_SAFE),
+  screen("galaxy-s25", "Galaxy S25", 1080, 2340, { ...PHONE_SAFE, top: 0.23, bottom: 0.1, bottomLabel: "바로가기 버튼" }),
+  screen("macbook-air-13", "MacBook Air 13″", 2560, 1664, MAC_SAFE),
+  screen("laptop-fhd", "노트북 FHD", 1920, 1080, LAPTOP_SAFE),
   { id: "custom-screen", label: "화면 직접 입력 (px)", group: "screen", w: 0, h: 0 },
 ];
 
@@ -69,6 +90,19 @@ export function swapOrientation(paper: Paper): Paper {
     heightMm: paper.widthMm,
     ...(paper.pixels ? { pixels: { width: paper.pixels.height, height: paper.pixels.width } } : {}),
   };
+}
+
+/**
+ * 화면 배경에서 기기 UI에 가려지는 위·아래 높이(mm). 인쇄용이면 null.
+ * 기기 고유 방향과 같으면 그 기기 값, 직접 입력이거나 방향을 돌렸으면 세로=휴대폰, 가로=노트북으로 본다.
+ */
+export function safeArea(paper: Paper): (SafeArea & { topMm: number; bottomMm: number }) | null {
+  if (!paper.pixels) return null;
+  const portrait = paper.heightMm > paper.widthMm;
+  const p = PAPER_PRESETS.find((x) => x.id === paper.presetId);
+  const native = p?.px && p.safe && p.px[1] > p.px[0] === portrait ? p.safe : null;
+  const s = native ?? (portrait ? PHONE_SAFE : LAPTOP_SAFE);
+  return { ...s, topMm: paper.heightMm * s.top, bottomMm: paper.heightMm * s.bottom };
 }
 
 /** 화면 크기를 픽셀로 직접 입력 */

@@ -265,7 +265,8 @@ describe("화면 배경은 바깥 여백이 좁다", () => {
     for (const i of [0, 1, 12]) {
       const a = computeLayout(phone, i).photo;
       const b = computeLayout(printSame, i).photo;
-      expect(a.w * a.h).toBeGreaterThan(b.w * b.h);
+      // 좌우 여백이 좁아 사진 폭이 넓다 (위아래는 기기 가림 영역 때문에 따로 줄어든다)
+      expect(a.w).toBeGreaterThan(b.w);
       expect(a.x).toBeCloseTo(pageMargin(phone));
     }
   });

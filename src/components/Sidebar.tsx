@@ -72,7 +72,7 @@ function BasicSection() {
       <Field label="연도">
         <NumberInput value={doc.year} min={1950} max={2050} onChange={(year) => update({ year })} />
       </Field>
-      <Field label="크기" hint="인쇄용은 mm, 화면 배경(휴대폰·노트북)은 기기 해상도 그대로 픽셀로 내보내요.">
+      <Field label="크기" hint="인쇄용은 mm, 화면 배경(휴대폰·노트북)은 기기 해상도 그대로 픽셀로 내보내요. 화면 배경은 휴대폰 시계·카메라 버튼, 노트북 메뉴 막대·Dock에 가리지 않게 사진과 달력을 그 사이에 놓아요. 가려지는 곳은 편집 화면에 회색 띠로 보이고, 내보낸 파일에는 안 나와요.">
         <select aria-label="크기" className={inputClass} value={presetId} onChange={(e) => update({ paper: paperForPreset(e.target.value, paper) })}>
           <optgroup label="인쇄">
             {group("print").map((p) => (

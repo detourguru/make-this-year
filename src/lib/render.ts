@@ -2,7 +2,7 @@ import { isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } f
 import { framePath } from "./frames";
 import { drawPaper, inkLine, rng } from "./handdrawn";
 import { calendarBackdrop, cleanGridGeometry, computeLayout, frameOf, handdrawnGridGeometry, photoPlacement } from "./layout";
-import { KOREAN_FALLBACK_FONT, THEMES } from "./presets";
+import { KOREAN_FALLBACK_FONT, THEMES, safeArea } from "./presets";
 import type { CalendarDoc, Holiday, Rect } from "./types";
 
 export interface RenderOptions {
@@ -126,6 +126,46 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
     ctx.setLineDash([4 / pxPerMm, 3 / pxPerMm]);
     ctx.strokeRect(0, 0, W, H);
     ctx.restore();
+  }
+  if (opts.preview) drawSafeAreaGuide(ctx, doc, pxPerMm);
+  ctx.restore();
+}
+
+/** 편집 화면에서만: 기기 UI에 가려지는 위·아래를 회색 띠와 이름으로 보여준다 (내보내기에는 안 나옴) */
+export function safeAreaBands(doc: CalendarDoc): { rect: Rect; label: string }[] {
+  const s = safeArea(doc.paper);
+  if (!s) return [];
+  const W = doc.paper.widthMm;
+  const H = doc.paper.heightMm;
+  return [
+    { rect: { x: 0, y: 0, w: W, h: s.topMm }, label: s.topLabel },
+    { rect: { x: 0, y: H - s.bottomMm, w: W, h: s.bottomMm }, label: s.bottomLabel },
+  ].filter((band) => band.rect.h > 0);
+}
+
+function drawSafeAreaGuide(ctx: Ctx, doc: CalendarDoc, pxPerMm: number) {
+  const bands = safeAreaBands(doc);
+  if (!bands.length) return;
+  ctx.save();
+  for (const { rect: r, label } of bands) {
+    ctx.fillStyle = "rgba(60,60,70,0.16)";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = "rgba(60,60,70,0.55)";
+    ctx.lineWidth = 1 / pxPerMm;
+    ctx.setLineDash([4 / pxPerMm, 3 / pxPerMm]);
+    const edge = r.y === 0 ? r.y + r.h : r.y;
+    ctx.beginPath();
+    ctx.moveTo(r.x, edge);
+    ctx.lineTo(r.x + r.w, edge);
+    ctx.stroke();
+    if (label) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(40,40,50,0.7)";
+      ctx.font = font(500, Math.min(r.h * 0.22, r.w * 0.045), "sans-serif");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
+    }
   }
   ctx.restore();
 }

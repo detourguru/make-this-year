@@ -1,5 +1,5 @@
 import { shapeBox } from "./frames";
-import { THEMES } from "./presets";
+import { safeArea, THEMES } from "./presets";
 import type { CalendarDoc, FrameShape, Rect } from "./types";
 
 export interface PageLayout {
@@ -26,30 +26,40 @@ export function pageMargin(doc: CalendarDoc): number {
 export const PHOTO_RATIO = { portrait: 0.55, landscape: 0.4 } as const;
 
 export function photoRatio(doc: CalendarDoc): number {
-  return doc.paper.widthMm > doc.paper.heightMm ? PHOTO_RATIO.landscape : PHOTO_RATIO.portrait;
+  const c = contentArea(doc);
+  return c.w > c.h ? PHOTO_RATIO.landscape : PHOTO_RATIO.portrait;
+}
+
+/**
+ * 사진 프레임·달력을 놓는 영역. 인쇄용은 페이지 전체,
+ * 화면 배경은 기기 UI(휴대폰 시계·카메라 버튼, 노트북 메뉴 막대·Dock)에 가리는 위·아래를 뺀 곳.
+ */
+export function contentArea(doc: CalendarDoc): Rect {
+  const s = safeArea(doc.paper);
+  const top = s?.topMm ?? 0;
+  return { x: 0, y: top, w: doc.paper.widthMm, h: doc.paper.heightMm - top - (s?.bottomMm ?? 0) };
 }
 
 /** 사진 위 · 달력 아래 레이아웃. 모든 좌표는 mm, 재단선 왼쪽 위가 원점 */
 export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
-  const W = doc.paper.widthMm;
-  const H = doc.paper.heightMm;
+  const { y: y0, w: W, h: H } = contentArea(doc);
   const m = pageMargin(doc);
 
   if (pageIndex === 0) {
     const titleH = H * 0.16;
     return {
-      photo: { x: m, y: m, w: W - 2 * m, h: H - 2 * m - titleH },
-      title: { x: m, y: H - m - titleH, w: W - 2 * m, h: titleH },
+      photo: { x: m, y: y0 + m, w: W - 2 * m, h: H - 2 * m - titleH },
+      title: { x: m, y: y0 + H - m - titleH, w: W - 2 * m, h: titleH },
     };
   }
 
   const photoH = H * photoRatio(doc) - m;
-  const headerY = m + photoH + m * 0.5;
+  const headerY = y0 + m + photoH + m * 0.5;
   const headerH = H * 0.075;
   return {
-    photo: { x: m, y: m, w: W - 2 * m, h: photoH },
+    photo: { x: m, y: y0 + m, w: W - 2 * m, h: photoH },
     header: { x: m, y: headerY, w: W - 2 * m, h: headerH },
-    grid: { x: m, y: headerY + headerH, w: W - 2 * m, h: H - m - headerY - headerH },
+    grid: { x: m, y: headerY + headerH, w: W - 2 * m, h: y0 + H - m - headerY - headerH },
   };
 }
 
