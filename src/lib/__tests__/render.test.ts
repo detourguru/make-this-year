@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultDoc, THEMES } from "../presets";
-import { dateStyle, drawHeader, handdrawnGridGeometry, isDrawable, subTextSizes, wrapLines } from "../render";
+import { handdrawnGridGeometry } from "../layout";
+import { dateStyle, drawHeader, isDrawable, subTextSizes, wrapLines } from "../render";
 import type { Holiday } from "../types";
 
 const doc = defaultDoc();

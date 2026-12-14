@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { framePath, OVAL_RATIO, shapeBox } from "../frames";
 import { rng } from "../handdrawn";
-import { calendarWash, computeLayout, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
+import { calendarBackdrop, computeLayout, dateCellsArea, handdrawnGridGeometry, usesPageFrame, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
 import { applyTheme, defaultDoc, FRAMES, LAYOUTS, THEMES } from "../presets";
 import type { CalendarDoc, FrameShape, Rect } from "../types";
 
@@ -177,30 +177,72 @@ describe("'페이지 전체' 프레임", () => {
     expect(effectiveDpi(withImage("page"), 1)!).toBeLessThan(effectiveDpi(withImage("rect"), 1)!);
   });
 
-  it("달력 판(wash)은 '페이지 전체'일 때만", () => {
-    expect(calendarWash(docWith("photo-top", "rect"), 1)).toBeNull();
-    expect(calendarWash(docWith("photo-top", "circle"), 1)).toBeNull();
-  });
-
-  it("전면 사진 레이아웃은 이미 판이 있어서 따로 깔지 않는다", () => {
-    expect(calendarWash(docWith("full-bleed"), 1)).toBeNull();
-  });
-
-  it("판은 월 제목과 격자를 덮고 재단선 안에 있다", () => {
-    for (const layout of ["photo-top", "split"] as const) {
-      const doc = docWith(layout);
-      const wash = calendarWash(doc, 1)!;
-      const l = computeLayout(doc, 1);
-      expect(inside(l.header!, wash)).toBe(true);
-      expect(inside(l.grid!, wash)).toBe(true);
-      expect(inside(wash, { x: 0, y: 0, w: 210, h: 297 })).toBe(true);
+  it("'페이지 전체'면 날짜 칸만 불투명 판으로 가린다", () => {
+    for (const l of LAYOUTS) {
+      for (const theme of ["clean", "vintage"] as const) {
+        const doc = { ...docWith(l.id), theme };
+        const b = calendarBackdrop(doc, 1)!;
+        expect(b.kind, `${l.id} ${theme}`).toBe("cells");
+        expect(b.rect).toEqual(dateCellsArea(doc, 1));
+      }
     }
   });
 
-  it("표지에서는 제목 영역만 덮는다", () => {
-    const doc = docWith("photo-top");
-    const wash = calendarWash(doc, 0)!;
-    expect(inside(computeLayout(doc, 0).title!, wash)).toBe(true);
-    expect(wash.h).toBeLessThan(297 / 2);
+  it("날짜 칸 판은 월 제목과 요일 줄을 덮지 않는다(그쪽은 사진이 보인다)", () => {
+    for (const theme of ["clean", "vintage", "handwriting"] as const) {
+      const doc = { ...docWith("photo-top"), theme };
+      const { header, grid } = computeLayout(doc, 1);
+      const cells = calendarBackdrop(doc, 1)!.rect;
+      expect(cells.y).toBeGreaterThan(grid!.y); // 요일 줄 아래부터
+      expect(cells.y).toBeGreaterThanOrEqual(header!.y + header!.h);
+      expect(cells.y + cells.h).toBeCloseTo(grid!.y + grid!.h); // 격자 끝까지
+      expect(cells.x).toBe(grid!.x);
+      expect(cells.w).toBe(grid!.w);
+    }
+  });
+
+  it("손그림 테마는 손그림 격자와 같은 날짜 칸 영역을 쓴다", () => {
+    const doc = { ...docWith("photo-top"), theme: "vintage" as const };
+    expect(dateCellsArea(doc, 1)).toEqual(handdrawnGridGeometry(computeLayout(doc, 1).grid!, 5).grid);
+  });
+
+  it("표지에는 날짜가 없어서 판도 없다(전체 투명)", () => {
+    expect(calendarBackdrop(docWith("photo-top"), 0)).toBeNull();
+    expect(calendarBackdrop(docWith("full-bleed"), 0)).toBeNull();
+  });
+
+  it("다른 프레임의 전면 사진 레이아웃은 기존처럼 판(panel)이 있다", () => {
+    const doc = docWith("full-bleed", "rect");
+    expect(calendarBackdrop(doc, 1)).toEqual({ rect: computeLayout(doc, 1).panel, kind: "panel" });
+  });
+
+  it("판이 없는 레이아웃은 그대로 판이 없다", () => {
+    expect(calendarBackdrop(docWith("photo-top", "rect"), 1)).toBeNull();
+  });
+});
+
+describe("날짜 칸도 투명하게 옵션", () => {
+  const doc = (patch: Partial<CalendarDoc> = {}): CalendarDoc => ({ ...defaultDoc(), frame: "page", ...patch });
+
+  it("기본값은 꺼짐(날짜 칸 불투명)", () => {
+    expect(defaultDoc().transparentCells).toBe(false);
+    expect(calendarBackdrop(doc(), 1)?.kind).toBe("cells");
+  });
+
+  it("켜면 날짜 칸 판도 없어진다", () => {
+    for (const layout of LAYOUTS) expect(calendarBackdrop(doc({ transparentCells: true, layout: layout.id }), 1)).toBeNull();
+  });
+
+  it("'페이지 전체'가 아닌 프레임에는 영향이 없다", () => {
+    const d = doc({ frame: "rect", layout: "full-bleed", transparentCells: true });
+    expect(calendarBackdrop(d, 1)?.kind).toBe("panel");
+  });
+
+  it("usesPageFrame: 기본 프레임이나 페이지별 프레임 중 하나라도 '페이지 전체'면 true", () => {
+    expect(usesPageFrame({ ...defaultDoc(), frame: "rect" })).toBe(false);
+    expect(usesPageFrame(doc())).toBe(true);
+    const d = { ...defaultDoc(), frame: "rect" as const };
+    d.photos = d.photos.map((p, i) => (i === 7 ? { ...p, frame: "page" as const } : p));
+    expect(usesPageFrame(d)).toBe(true);
   });
 });

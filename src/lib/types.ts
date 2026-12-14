@@ -73,6 +73,8 @@ export interface CalendarDoc {
   theme: ThemeId;
   /** 빈 칸에 NOTES 라벨 (손그림 격자 테마) */
   showNotes: boolean;
+  /** '페이지 전체' 프레임에서 날짜 칸도 판 없이 투명하게 */
+  transparentCells: boolean;
   weekStart: 0 | 1;
   monthLabel: MonthLabelStyle;
   lunar: LunarMode;

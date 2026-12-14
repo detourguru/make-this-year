@@ -1,5 +1,6 @@
 "use client";
 
+import { usesPageFrame } from "@/lib/layout";
 import { applyTheme, FONTS, FRAMES, LAYOUTS, PAPER_PRESETS, THEMES } from "@/lib/presets";
 import { useAssets, useDoc } from "@/lib/store";
 import type { CalendarDoc, ThemeId } from "@/lib/types";
@@ -10,10 +11,10 @@ export function Sidebar() {
   return (
     <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white">
       <BasicSection />
+      <CoverSection />
       <CalendarSection />
       <DesignSection />
       <CustomHolidaySection />
-      <CoverSection />
       <ResetSection />
     </aside>
   );
@@ -204,6 +205,14 @@ function DesignSection() {
       <Field label="기본 프레임" hint="페이지마다 따로 바꿀 수도 있어요.">
         <FramePicker value={doc.frame} options={FRAMES} onChange={(frame) => update({ frame })} />
       </Field>
+      {usesPageFrame(doc) && (
+        <Toggle
+          label="날짜 칸도 투명하게"
+          checked={doc.transparentCells}
+          onChange={(transparentCells) => update({ transparentCells })}
+          help="'페이지 전체' 프레임에서 날짜 칸 뒤의 배경까지 없애 달력 전체가 사진 위에 투명하게 올라가요. 사진에 따라 날짜가 잘 안 읽힐 수 있어요."
+        />
+      )}
       {(["title", "body"] as const).map((k) => (
         <Field key={k} label={k === "title" ? "제목 폰트" : "본문 폰트"}>
           <select

@@ -115,3 +115,30 @@ describe("사이드바에 회색 도움말 글씨가 남아 있지 않다", () =
     expect(card).toHaveAttribute("title", expect.stringContaining("손그림"));
   });
 });
+
+describe("사이드바 섹션 순서", () => {
+  beforeEach(() => useDoc.setState({ doc: defaultDoc(), page: 1 }));
+
+  it("표지 섹션이 기본 바로 아래에 있다", () => {
+    render(<Sidebar />);
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles.slice(0, 2)).toEqual(["기본", "표지"]);
+    expect(titles).toEqual(["기본", "표지", "달력", "디자인", "기념일 · 커스텀 공휴일"]);
+  });
+});
+
+describe("날짜 칸도 투명하게 토글", () => {
+  it("'페이지 전체' 프레임을 쓸 때만 보인다", () => {
+    useDoc.setState({ doc: { ...defaultDoc(), frame: "rect" }, page: 1 });
+    render(<Sidebar />);
+    expect(screen.queryByRole("switch", { name: "날짜 칸도 투명하게" })).toBeNull();
+    cleanup();
+
+    useDoc.setState({ doc: { ...defaultDoc(), frame: "page" }, page: 1 });
+    render(<Sidebar />);
+    const sw = screen.getByRole("switch", { name: "날짜 칸도 투명하게" });
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(sw);
+    expect(useDoc.getState().doc.transparentCells).toBe(true);
+  });
+});

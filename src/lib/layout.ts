@@ -1,4 +1,5 @@
 import { shapeBox } from "./frames";
+import { THEMES } from "./presets";
 import type { CalendarDoc, FrameShape, Rect } from "./types";
 
 export interface PageLayout {
@@ -78,20 +79,54 @@ export function photoArea(doc: CalendarDoc, pageIndex: number): Rect {
 }
 
 /**
- * '페이지 전체' 사진 위에서 달력 글자가 읽히도록 깔 반투명 판.
- * 달력 영역(머리+격자, 표지는 제목)만 덮는다. 전면 사진 레이아웃은 이미 판(panel)이 있어서 null.
+ * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 8% · 나머지는 날짜 칸.
+ * 주 수(4~6)가 달라도 전체 높이는 같고 행 높이만 바뀐다.
  */
-export function calendarWash(doc: CalendarDoc, pageIndex: number): Rect | null {
-  if (frameOf(doc, pageIndex) !== "page") return null;
-  const l = computeLayout(doc, pageIndex);
-  if (l.panel) return null;
-  const parts = (pageIndex === 0 ? [l.title] : [l.header, l.grid]).filter((r): r is Rect => !!r);
-  const pad = Math.min(doc.paper.widthMm, doc.paper.heightMm) * 0.025;
-  const x0 = Math.max(0, Math.min(...parts.map((r) => r.x)) - pad);
-  const y0 = Math.max(0, Math.min(...parts.map((r) => r.y)) - pad);
-  const x1 = Math.min(doc.paper.widthMm, Math.max(...parts.map((r) => r.x + r.w)) + pad);
-  const y1 = Math.min(doc.paper.heightMm, Math.max(...parts.map((r) => r.y + r.h)) + pad);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+export function handdrawnGridGeometry(r: Rect, rows: number) {
+  const headH = r.h * 0.08;
+  const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
+  return { headH, grid, cellW: grid.w / 7, cellH: grid.h / rows };
+}
+
+/** 깔끔 테마 격자: 요일 머리 높이는 칸 폭에 맞춰 제한 */
+export function cleanGridGeometry(r: Rect, rows: number) {
+  const cellW = r.w / 7;
+  const headH = Math.min(r.h * 0.09, cellW * 0.45);
+  const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
+  return { headH, grid, cellW, cellH: grid.h / rows };
+}
+
+/** 날짜 칸들이 차지하는 영역(요일 머리 제외). 표지는 null. */
+export function dateCellsArea(doc: CalendarDoc, pageIndex: number): Rect | null {
+  const g = pageIndex === 0 ? undefined : computeLayout(doc, pageIndex).grid;
+  if (!g) return null;
+  return (THEMES[doc.theme].grid === "handdrawn" ? handdrawnGridGeometry(g, 1) : cleanGridGeometry(g, 1)).grid;
+}
+
+export interface Backdrop {
+  rect: Rect;
+  /** panel: 전면 사진 레이아웃의 판 / cells: '페이지 전체' 사진 위 날짜 칸만 가리는 판 */
+  kind: "panel" | "cells";
+}
+
+/**
+ * 달력 뒤에 까는 불투명 판.
+ * '페이지 전체' 프레임이면 날짜 칸만 가리고 나머지(월 제목, 요일, 여백)는 투명하게 사진이 보인다.
+ * transparentCells를 켜면 날짜 칸도 가리지 않는다.
+ */
+export function calendarBackdrop(doc: CalendarDoc, pageIndex: number): Backdrop | null {
+  if (frameOf(doc, pageIndex) === "page") {
+    if (doc.transparentCells) return null;
+    const cells = dateCellsArea(doc, pageIndex);
+    return cells ? { rect: cells, kind: "cells" } : null;
+  }
+  const panel = computeLayout(doc, pageIndex).panel;
+  return panel ? { rect: panel, kind: "panel" } : null;
+}
+
+/** 한 페이지라도 '페이지 전체' 프레임을 쓰는지 */
+export function usesPageFrame(doc: CalendarDoc) {
+  return doc.photos.some((_, i) => frameOf(doc, i) === "page");
 }
 
 export function frameOf(doc: CalendarDoc, pageIndex: number): FrameShape {

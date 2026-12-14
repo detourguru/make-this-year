@@ -1,7 +1,7 @@
 import { isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } from "./calendar";
 import { framePath } from "./frames";
 import { drawPaper, inkLine, rng } from "./handdrawn";
-import { calendarWash, computeLayout, frameOf, photoPlacement } from "./layout";
+import { calendarBackdrop, cleanGridGeometry, computeLayout, frameOf, handdrawnGridGeometry, photoPlacement } from "./layout";
 import { KOREAN_FALLBACK_FONT, NOTES_FONT, THEMES } from "./presets";
 import type { CalendarDoc, Holiday, Rect } from "./types";
 
@@ -15,9 +15,6 @@ export interface RenderOptions {
 }
 
 type Ctx = CanvasRenderingContext2D;
-
-/** '페이지 전체' 사진 위 달력 판의 불투명도 */
-export const WASH_ALPHA = 0.85;
 
 export function pageSizePx(doc: CalendarDoc, pxPerMm: number) {
   const b = doc.paper.bleedMm;
@@ -106,10 +103,11 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
 
   drawPhoto(ctx, doc, pageIndex, opts);
 
-  if (layout.panel) {
-    const p = layout.panel;
+  const backdrop = calendarBackdrop(doc, pageIndex);
+  if (backdrop) {
+    const p = backdrop.rect;
     if (paper) drawPaper(ctx, p, c.background, c.line, seed + 50);
-    else if (theme.grid === "handdrawn") {
+    else if (backdrop.kind === "cells" || theme.grid === "handdrawn") {
       ctx.fillStyle = c.background;
       ctx.fillRect(p.x, p.y, p.w, p.h);
     } else {
@@ -121,17 +119,6 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
       ctx.fill();
       ctx.restore();
     }
-  }
-
-  const wash = calendarWash(doc, pageIndex);
-  if (wash) {
-    ctx.save();
-    ctx.globalAlpha = WASH_ALPHA;
-    ctx.fillStyle = c.background;
-    ctx.beginPath();
-    ctx.roundRect(wash.x, wash.y, wash.w, wash.h, theme.grid === "clean" ? Math.min(wash.w, wash.h) * 0.04 : 0);
-    ctx.fill();
-    ctx.restore();
   }
 
   if (pageIndex === 0) drawCover(ctx, doc, layout.title!);
@@ -257,9 +244,7 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
   const c = doc.colors;
   const weeks = monthWeeks(doc.year, month, doc.weekStart);
   const headers = weekdayHeaders(doc.monthLabel, doc.weekStart);
-  const cellW = r.w / 7;
-  const headH = Math.min(r.h * 0.09, cellW * 0.45);
-  const cellH = (r.h - headH) / weeks.length;
+  const { headH, cellW, cellH } = cleanGridGeometry(r, weeks.length);
   const pad = cellW * 0.1;
   const numSize = Math.min(cellH * 0.34, cellW * 0.36);
 
@@ -317,16 +302,6 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
       }
     });
   });
-}
-
-/**
- * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 8% · 나머지는 격자.
- * 주 수(4~6)가 달라도 전체 높이는 같고 행 높이만 바뀐다.
- */
-export function handdrawnGridGeometry(r: Rect, rows: number) {
-  const headH = r.h * 0.08;
-  const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
-  return { headH, grid, cellW: grid.w / 7, cellH: grid.h / rows };
 }
 
 function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holidays: Map<string, Holiday[]>) {
