@@ -1,4 +1,4 @@
-import type { CalendarDoc, ThemeId, FrameShape, PhotoSlot } from "./types";
+import type { CalendarDoc, ThemeId, FrameShape, PhotoSlot, WeekdayLabelStyle } from "./types";
 
 /** 화면 배경의 픽셀을 mm로 바꿀 때 쓰는 기준. 글자·여백이 mm 비례라서 이 값으로 화면 크기를 '종이'처럼 다룬다. */
 export const SCREEN_DPI = 300;
@@ -128,8 +128,8 @@ export interface Theme {
   grid: "clean" | "handdrawn";
   /** 종이 결 텍스처 */
   paper: boolean;
-  /** en: 요일을 항상 영문 대문자로 / follow: 월 표기 설정을 따름 */
-  weekdays: "en" | "follow";
+  /** 테마를 고를 때 함께 정해지는 요일 표기 (고른 뒤 따로 바꿀 수 있다) */
+  weekdays: WeekdayLabelStyle;
   fonts: CalendarDoc["fonts"];
   colors: CalendarDoc["colors"];
 }
@@ -140,7 +140,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     description: "곧은 선, 흰 종이",
     grid: "clean",
     paper: false,
-    weekdays: "follow",
+    weekdays: "ko",
     fonts: { title: "Noto Serif KR", body: "Noto Sans KR" },
     colors: {
       background: "#ffffff",
@@ -174,7 +174,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     description: "손그림 격자, 한글 손글씨",
     grid: "handdrawn",
     paper: false,
-    weekdays: "follow",
+    weekdays: "ko",
     fonts: { title: "Nanum Pen Script", body: "Gaegu" },
     colors: {
       background: "#FFFDF7",
@@ -191,7 +191,7 @@ export const THEMES: Record<ThemeId, Theme> = {
 /** 테마를 고르면 그 테마의 폰트·색상도 같이 적용한다 (이후 따로 바꿀 수 있음) */
 export function applyTheme(doc: CalendarDoc, theme: ThemeId): CalendarDoc {
   const t = THEMES[theme];
-  return { ...doc, theme, fonts: { ...t.fonts }, colors: { ...t.colors } };
+  return { ...doc, theme, weekdayLabel: t.weekdays, fonts: { ...t.fonts }, colors: { ...t.colors } };
 }
 
 export function emptySlot(): PhotoSlot {
@@ -204,6 +204,7 @@ export function defaultDoc(): CalendarDoc {
     paper: { presetId: "a4", widthMm: 210, heightMm: 297, bleedMm: 0 },
     weekStart: 0,
     monthLabel: "ko",
+    weekdayLabel: THEMES.vintage.weekdays,
     lunar: "off",
     showHolidayNames: true,
     frame: "rect",

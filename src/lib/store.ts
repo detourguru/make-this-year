@@ -83,11 +83,13 @@ export const useDoc = create<DocState>()(
     },
     {
       name: "doc",
-      version: 2,
-      // v2: 테마 추가. 이전 문서는 빈티지 저널 테마로 옮긴다.
+      version: 3,
       migrate: (persisted, version) => {
         const p = persisted as { doc?: CalendarDoc };
+        // v2: 테마 추가. 이전 문서는 빈티지 저널 테마로 옮긴다.
         if (version < 2 && p?.doc) p.doc = applyTheme({ ...defaultDoc(), ...p.doc }, "vintage");
+        // v3: 요일 표기를 따로 고른다. 예전에 보이던 대로 채운다.
+        if (version < 3 && p?.doc) p.doc = { ...p.doc, weekdayLabel: legacyWeekdayLabel(p.doc) };
         return p as DocState;
       },
       storage: createJSONStorage(() => ({
@@ -120,3 +122,8 @@ export const useAssets = create<AssetState>()(() => ({
   holidays: null,
   fontsVersion: 0,
 }));
+
+/** v3 이전 규칙: 빈티지는 항상 영어, 다른 테마는 월 표기가 한글일 때만 한글 */
+export function legacyWeekdayLabel(doc: Pick<CalendarDoc, "theme" | "monthLabel">): CalendarDoc["weekdayLabel"] {
+  return doc.theme === "vintage" || doc.monthLabel !== "ko" ? "en" : "ko";
+}

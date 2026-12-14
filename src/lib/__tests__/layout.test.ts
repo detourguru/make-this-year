@@ -276,6 +276,22 @@ describe("화면 배경은 바깥 여백이 좁다", () => {
   });
 });
 
+describe("요일 표기 기본값", () => {
+  it("테마를 고르면 그 테마의 요일 표기로 맞춰진다 (빈티지·영어 / 깔끔·손글씨·한글)", () => {
+    expect(defaultDoc().weekdayLabel).toBe("en");
+    expect(applyTheme(defaultDoc(), "clean").weekdayLabel).toBe("ko");
+    expect(applyTheme(defaultDoc(), "handwriting").weekdayLabel).toBe("ko");
+    expect(applyTheme({ ...defaultDoc(), weekdayLabel: "ko" }, "vintage").weekdayLabel).toBe("en");
+  });
+
+  it("예전 문서는 예전에 보이던 요일 표기로 옮긴다", async () => {
+    const { legacyWeekdayLabel } = await import("../store");
+    expect(legacyWeekdayLabel({ theme: "vintage", monthLabel: "ko" })).toBe("en");
+    expect(legacyWeekdayLabel({ theme: "clean", monthLabel: "ko" })).toBe("ko");
+    expect(legacyWeekdayLabel({ theme: "clean", monthLabel: "num" })).toBe("en");
+  });
+});
+
 describe("가로 페이지는 달력 칸을 키운다", () => {
   it("가로면 사진 비율이 작아지고 날짜 칸이 높아진다", async () => {
     const { photoRatio, PHOTO_RATIO } = await import("../layout");

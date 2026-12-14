@@ -158,6 +158,16 @@ function CalendarSection() {
           onChange={(monthLabel) => update({ monthLabel })}
         />
       </Field>
+      <Field label="요일 표기">
+        <Segmented
+          value={doc.weekdayLabel}
+          options={[
+            { value: "ko", label: "일 월 화" },
+            { value: "en", label: "SUN MON" },
+          ]}
+          onChange={(weekdayLabel) => update({ weekdayLabel })}
+        />
+      </Field>
       <Field label="음력 표시">
         <Segmented
           value={doc.lunar}

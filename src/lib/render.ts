@@ -234,7 +234,7 @@ export function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect
   const { body: bf } = doc.fonts;
   const c = doc.colors;
   const weeks = monthWeeks(doc.year, month, doc.weekStart);
-  const headers = weekdayHeaders(doc.monthLabel, doc.weekStart);
+  const headers = weekdayHeaders(doc.weekdayLabel, doc.weekStart);
   const { headH, cellW, cellH } = cleanGridGeometry(r, weeks.length);
   const pad = cellW * 0.1;
   const numSize = Math.min(cellH * 0.34, cellW * 0.36);
@@ -321,7 +321,7 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
   const c = doc.colors;
   const rand = rng(doc.year * 1000 + month * 7 + doc.weekStart);
   const weeks = monthWeeks(doc.year, month, doc.weekStart);
-  const headers = weekdayHeaders(THEMES[doc.theme].weekdays === "en" ? "en" : doc.monthLabel, doc.weekStart);
+  const headers = weekdayHeaders(doc.weekdayLabel, doc.weekStart);
 
   const { headH, grid: g, cellW, cellH } = handdrawnGridGeometry(r, weeks.length);
   const unit = Math.min(cellW, cellH);

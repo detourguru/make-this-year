@@ -219,3 +219,13 @@ describe("빈 프레임을 눌러 사진 올리기", () => {
     expect(pick).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("요일 표기 설정", () => {
+  it("한글/영어를 고를 수 있다", () => {
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole("button", { name: "일 월 화" }));
+    expect(useDoc.getState().doc.weekdayLabel).toBe("ko");
+    fireEvent.click(screen.getByRole("button", { name: "SUN MON" }));
+    expect(useDoc.getState().doc.weekdayLabel).toBe("en");
+  });
+});

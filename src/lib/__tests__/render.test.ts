@@ -209,7 +209,7 @@ describe("깔끔 테마 격자 정렬", () => {
     const { drawCleanGrid } = await import("../render");
     const { ctx, calls } = recorder();
     // 2027년 5월: 5일 어린이날(이름 표시), 일요일 시작
-    const d = { ...defaultDoc(), theme: "clean" as const, year: 2027, weekStart: 0 as const, showHolidayNames: true };
+    const d = { ...defaultDoc(), theme: "clean" as const, weekdayLabel: "ko" as const, year: 2027, weekStart: 0 as const, showHolidayNames: true };
     drawCleanGrid(ctx, d, 5, r, new Map([["2027-05-05", [h({ date: "2027-05-05", name: "어린이날", isOff: true })]]]));
     return calls;
   };
@@ -251,6 +251,26 @@ describe("깔끔 테마 격자 정렬", () => {
     const { cleanHeaderSize } = await import("../render");
     expect(cleanHeaderSize(100, 10)).toBeCloseTo(8);
     expect(cleanHeaderSize(5, 10)).toBeCloseTo(3.1);
+  });
+});
+
+describe("요일 표기는 월 표기와 따로 고른다", () => {
+  const heads = async (patch: Partial<ReturnType<typeof defaultDoc>>) => {
+    const { drawCleanGrid } = await import("../render");
+    const texts: string[] = [];
+    const ctx = new Proxy({ measureText: (t: string) => ({ width: t.length }), fillText: (t: string) => texts.push(t) } as Record<string, unknown>, {
+      get: (o, k) => (k in o ? o[k as string] : () => {}),
+      set: () => true,
+    });
+    drawCleanGrid(ctx as unknown as CanvasRenderingContext2D, { ...defaultDoc(), year: 2027, weekStart: 0, ...patch }, 5, { x: 0, y: 0, w: 70, h: 60 }, new Map());
+    return texts.slice(0, 7);
+  };
+
+  it("월은 한글이어도 요일은 영어로", async () => {
+    expect(await heads({ monthLabel: "ko", weekdayLabel: "en" })).toEqual(["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]);
+  });
+  it("월은 영어여도 요일은 한글로", async () => {
+    expect(await heads({ monthLabel: "en", weekdayLabel: "ko" })).toEqual(["일", "월", "화", "수", "목", "금", "토"]);
   });
 });
 

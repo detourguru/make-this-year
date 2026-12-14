@@ -12,6 +12,7 @@ export type FrameShape =
   | "page";
 
 export type MonthLabelStyle = "ko" | "en" | "num";
+export type WeekdayLabelStyle = "ko" | "en";
 export type LunarMode = "off" | "key" | "all";
 export type ThemeId = "clean" | "vintage" | "handwriting";
 
@@ -76,6 +77,8 @@ export interface CalendarDoc {
   transparentCells: boolean;
   weekStart: 0 | 1;
   monthLabel: MonthLabelStyle;
+  /** 요일 머리: 한글(일 월 화) / 영어(SUN MON TUE) */
+  weekdayLabel: WeekdayLabelStyle;
   lunar: LunarMode;
   showHolidayNames: boolean;
   frame: FrameShape;

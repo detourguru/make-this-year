@@ -1,6 +1,6 @@
 import KoreanLunarCalendar from "korean-lunar-calendar";
 import { MONTH_NAMES_EN } from "./presets";
-import type { MonthLabelStyle } from "./types";
+import type { MonthLabelStyle, WeekdayLabelStyle } from "./types";
 
 export function pad2(n: number) {
   return String(n).padStart(2, "0");
@@ -33,7 +33,7 @@ const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const WEEKDAYS_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 /** 화면 순서대로 [라벨, 실제 요일(0=일)] */
-export function weekdayHeaders(style: MonthLabelStyle, weekStart: 0 | 1): [string, number][] {
+export function weekdayHeaders(style: WeekdayLabelStyle, weekStart: 0 | 1): [string, number][] {
   const names = style === "ko" ? WEEKDAYS_KO : WEEKDAYS_EN;
   return Array.from({ length: 7 }, (_, i) => {
     const dow = (i + weekStart) % 7;
