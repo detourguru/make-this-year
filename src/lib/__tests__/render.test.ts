@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultDoc, THEMES } from "../presets";
-import { dateStyle, handdrawnGridGeometry, isDrawable, subTextSizes, wrapLines } from "../render";
+import { dateStyle, drawHeader, handdrawnGridGeometry, isDrawable, subTextSizes, wrapLines } from "../render";
 import type { Holiday } from "../types";
 
 const doc = defaultDoc();
@@ -129,5 +129,37 @@ describe("wrapLines", () => {
 
   it("딱 두 줄에 맞으면 …을 붙이지 않는다", () => {
     expect(wrapLines(ctx, "가나다라", 2, 2)).toEqual(["가나", "다라"]);
+  });
+});
+
+describe("drawHeader (월 제목)", () => {
+  /** fillText 호출만 기록하는 가짜 캔버스 */
+  const recorder = () => {
+    const texts: { text: string; x: number }[] = [];
+    const ctx = {
+      font: "",
+      fillStyle: "",
+      textAlign: "left",
+      textBaseline: "alphabetic",
+      measureText: (t: string) => ({ width: [...t].length * 5 }),
+      fillText: (text: string, x: number) => texts.push({ text, x }),
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, texts };
+  };
+  const r = { x: 10, y: 0, w: 190, h: 20 };
+
+  it("월 제목 하나만 그린다: 오른쪽 연도·영문 월 이름 없음", () => {
+    for (const monthLabel of ["ko", "en", "num"] as const) {
+      const { ctx, texts } = recorder();
+      drawHeader(ctx, { ...defaultDoc(), year: 2027, monthLabel }, 1, r);
+      expect(texts.map((t) => t.text)).toEqual([{ ko: "1월", en: "January", num: "01" }[monthLabel]]);
+      expect(texts.some((t) => t.text.includes("2027"))).toBe(false);
+    }
+  });
+
+  it("월 제목은 왼쪽 끝에서 시작한다", () => {
+    const { ctx, texts } = recorder();
+    drawHeader(ctx, defaultDoc(), 3, r);
+    expect(texts[0].x).toBe(r.x);
   });
 });

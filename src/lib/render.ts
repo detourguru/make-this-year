@@ -1,4 +1,4 @@
-import { isoDate, lunarText, monthLabel, monthSubLabel, monthWeeks, toLunar, weekdayHeaders } from "./calendar";
+import { isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } from "./calendar";
 import { framePath } from "./frames";
 import { drawPaper, inkLine, rng } from "./handdrawn";
 import { computeLayout, frameOf, photoPlacement } from "./layout";
@@ -203,24 +203,14 @@ function spacedText(ctx: Ctx, text: string, cx: number, y: number, gap: number) 
   ctx.textAlign = align;
 }
 
-function drawHeader(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect) {
-  const { title: tf, body: bf } = doc.fonts;
-  const c = doc.colors;
-  const base = r.y + r.h * 0.78;
+/** 월 제목만 왼쪽에 크게. 연도와 보조 월 이름은 넣지 않는다(연도는 표지에). */
+export function drawHeader(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect) {
   const label = monthLabel(month, doc.monthLabel);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  ctx.fillStyle = c.accent;
-  fitFont(ctx, label, 700, r.h * 0.7, tf, r.w * 0.65);
-  ctx.fillText(label, r.x, base);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = c.text;
-  ctx.font = font(400, r.h * 0.22, bf);
-  ctx.fillText(String(doc.year), r.x + r.w, base);
-  ctx.fillStyle = c.muted;
-  ctx.font = font(400, r.h * 0.16, bf);
-  ctx.fillText(monthSubLabel(month, doc.monthLabel), r.x + r.w, base - r.h * 0.3);
+  ctx.fillStyle = doc.colors.accent;
+  fitFont(ctx, label, 700, r.h * 0.7, doc.fonts.title, r.w);
+  ctx.fillText(label, r.x, r.y + r.h * 0.78);
 }
 
 function dayColor(doc: CalendarDoc, dow: number, off: boolean) {

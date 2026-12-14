@@ -47,11 +47,6 @@ export function monthLabel(month: number, style: MonthLabelStyle) {
   return pad2(month);
 }
 
-/** 보조 표기: 한글/숫자일 땐 영문, 영문일 땐 숫자 */
-export function monthSubLabel(month: number, style: MonthLabelStyle) {
-  if (style === "en") return pad2(month);
-  return MONTH_NAMES_EN[month - 1];
-}
 
 const lunarCal = new KoreanLunarCalendar();
 

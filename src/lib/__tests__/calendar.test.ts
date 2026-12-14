@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysInMonth, isoDate, lunarText, monthLabel, monthSubLabel, monthWeeks, toLunar, weekdayHeaders } from "../calendar";
+import { daysInMonth, isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } from "../calendar";
 
 describe("daysInMonth", () => {
   it("윤년을 반영한다", () => {
@@ -55,8 +55,6 @@ describe("labels", () => {
     expect(monthLabel(3, "ko")).toBe("3월");
     expect(monthLabel(3, "en")).toBe("March");
     expect(monthLabel(3, "num")).toBe("03");
-    expect(monthSubLabel(3, "en")).toBe("03");
-    expect(monthSubLabel(3, "ko")).toBe("March");
   });
 
   it("isoDate는 0을 채운다", () => {
