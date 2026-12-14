@@ -14,6 +14,8 @@ export interface ExportOptions {
   pagePdfs: boolean;
   /** 페이지별 PNG 이미지 */
   pngs: boolean;
+  /** 내보낼 페이지(0 = 표지, 1~12 = 월). 없으면 전체 */
+  pages?: number[];
 }
 
 /** 대부분의 브라우저(특히 Safari)에서 안전한 캔버스 최대 픽셀 수 */
@@ -57,10 +59,37 @@ export function pageFiles(index: number) {
   return { png: `images/${name}.png`, pdf: `pdf/${name}.pdf` };
 }
 
-/** 무엇을 내보내든 최소 하나는 골라야 한다 */
+/** 무엇을 내보내든 최소 하나는 골라야 한다 (형식 하나 이상, 페이지 하나 이상) */
 export function hasOutput(opts: ExportOptions) {
-  return opts.combinedPdf || opts.pagePdfs || opts.pngs;
+  return (opts.combinedPdf || opts.pagePdfs || opts.pngs) && (opts.pages === undefined || opts.pages.length > 0);
 }
+
+/** 실제로 내보낼 페이지: 고른 페이지 중 문서에 있는 것만, 페이지 순서대로 (표지를 끈 문서면 표지는 빠진다) */
+export function selectedPages(doc: CalendarDoc, opts: Pick<ExportOptions, "pages">) {
+  const all = pageIndexes(doc);
+  return opts.pages ? all.filter((i) => opts.pages!.includes(i)) : all;
+}
+
+/** 만들어질 파일 경로 목록 (ZIP 안 경로 기준) */
+export function plannedFiles(doc: CalendarDoc, opts: ExportOptions): string[] {
+  const pages = selectedPages(doc, opts);
+  const files: string[] = [];
+  if (opts.combinedPdf && pages.length) files.push(`calendar-${doc.year}.pdf`);
+  for (const i of pages) {
+    if (opts.pagePdfs) files.push(pageFiles(i).pdf);
+    if (opts.pngs) files.push(pageFiles(i).png);
+  }
+  return files;
+}
+
+/** 파일이 하나뿐이면 ZIP 없이 바로 받는다. 그때 쓸 이름: calendar-2027-01-january.png */
+export function downloadName(doc: CalendarDoc, files: string[]) {
+  if (files.length !== 1) return `calendar-${doc.year}.zip`;
+  const base = files[0].split("/").pop()!;
+  return base.startsWith("calendar-") ? base : `calendar-${doc.year}-${base}`;
+}
+
+const MIME: Record<string, string> = { png: "image/png", pdf: "application/pdf", zip: "application/zip" };
 
 /** 내보내기 창의 기본 선택: 화면 배경은 PNG만, 인쇄용은 합본 PDF + PNG */
 export function defaultExportOptions(doc: CalendarDoc): ExportOptions {
@@ -82,17 +111,39 @@ async function addPdfPage(pdf: PDFDocument, jpg: Uint8Array, doc: CalendarDoc) {
   }
 }
 
-export async function exportZip(
+/**
+ * 고른 페이지·형식으로 파일을 만든다.
+ * 결과가 파일 하나면 그 파일 그대로(PNG/PDF), 여러 개면 ZIP으로 묶어 돌려준다.
+ */
+export async function exportDownload(
   doc: CalendarDoc,
   holidays: Holiday[],
   opts: ExportOptions,
   onProgress: (done: number, total: number) => void,
-): Promise<Blob> {
+): Promise<{ blob: Blob; filename: string }> {
+  const files = new Map<string, Uint8Array>();
+  await renderFiles(doc, holidays, opts, onProgress, (path, data) => files.set(path, data));
+  const filename = downloadName(doc, [...files.keys()]);
+  if (files.size === 1) {
+    const [[path, data]] = [...files];
+    return { blob: new Blob([data as BlobPart], { type: MIME[path.split(".").pop()!] }), filename };
+  }
+  const zip = new JSZip();
+  for (const [path, data] of files) zip.file(path, data);
+  return { blob: await zip.generateAsync({ type: "blob", compression: "STORE" }), filename };
+}
+
+async function renderFiles(
+  doc: CalendarDoc,
+  holidays: Holiday[],
+  opts: ExportOptions,
+  onProgress: (done: number, total: number) => void,
+  put: (path: string, data: Uint8Array) => void,
+) {
   await ensureFonts(docFonts(doc), docText(doc, holidays));
   const index = holidayIndex(doc.year, holidays, doc.customHolidays);
-  const pages = pageIndexes(doc);
+  const pages = selectedPages(doc, opts);
   const pxPerMm = exportPxPerMm(doc, opts.dpi);
-  const zip = new JSZip();
   const combined = opts.combinedPdf ? await PDFDocument.create() : null;
 
   const canvas = document.createElement("canvas");
@@ -107,20 +158,19 @@ export async function exportZip(
     original?.close();
 
     const files = pageFiles(i);
-    if (opts.pngs) zip.file(files.png, await encode(canvas, "image/png"));
+    if (opts.pngs) put(files.png, await encode(canvas, "image/png"));
     if (combined || opts.pagePdfs) {
       const jpg = await encode(canvas, "image/jpeg");
       if (combined) await addPdfPage(combined, jpg, doc);
       if (opts.pagePdfs) {
         const single = await PDFDocument.create();
         await addPdfPage(single, jpg, doc);
-        zip.file(files.pdf, await single.save());
+        put(files.pdf, await single.save());
       }
     }
   }
-  if (combined) zip.file(`calendar-${doc.year}.pdf`, await combined.save());
+  if (combined) put(`calendar-${doc.year}.pdf`, await combined.save());
 
   onProgress(pages.length, pages.length);
   canvas.width = canvas.height = 0;
-  return zip.generateAsync({ type: "blob", compression: "STORE" });
 }

@@ -120,3 +120,48 @@ describe("PNG 내보내기", () => {
     expect(hasOutput({ dpi: 300, combinedPdf: false, pagePdfs: false, pngs: true })).toBe(true);
   });
 });
+
+describe("고른 페이지만 내보내기", () => {
+  const png = { dpi: 300, combinedPdf: false, pagePdfs: false, pngs: true };
+
+  it("고른 페이지만, 페이지 순서대로. 표지를 끈 문서면 표지는 빠진다", async () => {
+    const { selectedPages } = await import("../export");
+    const doc = defaultDoc();
+    expect(selectedPages(doc, {})).toHaveLength(13);
+    expect(selectedPages(doc, { pages: [12, 0, 3] })).toEqual([0, 3, 12]);
+    expect(selectedPages({ ...doc, cover: { enabled: false, title: "" } }, { pages: [0, 5] })).toEqual([5]);
+  });
+
+  it("페이지를 하나도 안 고르면 내보낼 수 없다", () => {
+    expect(hasOutput({ ...png, pages: [] })).toBe(false);
+    expect(hasOutput({ ...png, pages: [1] })).toBe(true);
+  });
+
+  it("한 달 PNG만이면 파일 하나 → ZIP 없이 바로 받는 이름", async () => {
+    const { downloadName, plannedFiles } = await import("../export");
+    const doc = { ...defaultDoc(), year: 2027 };
+    const files = plannedFiles(doc, { ...png, pages: [1] });
+    expect(files).toEqual(["images/01-january.png"]);
+    expect(downloadName(doc, files)).toBe("calendar-2027-01-january.png");
+  });
+
+  it("한 달 PDF만이면 PDF 하나, 합본 PDF만이면 그 이름 그대로", async () => {
+    const { downloadName, plannedFiles } = await import("../export");
+    const doc = { ...defaultDoc(), year: 2027 };
+    const one = plannedFiles(doc, { ...png, pngs: false, pagePdfs: true, pages: [3] });
+    expect(downloadName(doc, one)).toBe("calendar-2027-03-march.pdf");
+    const combined = plannedFiles(doc, { ...png, pngs: false, combinedPdf: true, pages: [3, 4] });
+    expect(combined).toEqual(["calendar-2027.pdf"]);
+    expect(downloadName(doc, combined)).toBe("calendar-2027.pdf");
+  });
+
+  it("파일이 여러 개면 ZIP", async () => {
+    const { downloadName, plannedFiles } = await import("../export");
+    const doc = { ...defaultDoc(), year: 2027 };
+    const files = plannedFiles(doc, { ...png, pages: [1, 2] });
+    expect(files).toEqual(["images/01-january.png", "images/02-february.png"]);
+    expect(downloadName(doc, files)).toBe("calendar-2027.zip");
+    // 한 달이라도 PNG + PDF면 두 개라 ZIP
+    expect(downloadName(doc, plannedFiles(doc, { ...png, pagePdfs: true, pages: [1] }))).toBe("calendar-2027.zip");
+  });
+});

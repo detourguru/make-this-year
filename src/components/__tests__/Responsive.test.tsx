@@ -229,3 +229,43 @@ describe("요일 표기 설정", () => {
     expect(useDoc.getState().doc.weekdayLabel).toBe("en");
   });
 });
+
+describe("내보내기 창: 고른 페이지만", () => {
+  it("'고른 페이지만'을 누르면 지금 보는 달이 골라지고, 파일 하나면 바로 받는 버튼", async () => {
+    const { ExportDialog } = await import("../ExportDialog");
+    const { paperForPreset } = await import("@/lib/presets");
+    useDoc.setState({ doc: { ...defaultDoc(), paper: paperForPreset("iphone-pro", defaultDoc().paper) }, page: 3 });
+    render(<ExportDialog onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "ZIP 다운로드" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "고른 페이지만" }));
+    expect(screen.getByRole("button", { name: "3월" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "1월" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "PNG 다운로드" })).toBeEnabled();
+    expect(screen.getByText(/^1페이지/)).toBeInTheDocument();
+
+    // 한 달 더 고르면 ZIP
+    fireEvent.click(screen.getByRole("button", { name: "4월" }));
+    expect(screen.getByRole("button", { name: "ZIP 다운로드" })).toBeEnabled();
+
+    // 다 끄면 받을 수 없다
+    fireEvent.click(screen.getByRole("button", { name: "3월" }));
+    fireEvent.click(screen.getByRole("button", { name: "4월" }));
+    expect(screen.getByRole("button", { name: "ZIP 다운로드" })).toBeDisabled();
+
+    // 전체로 돌아가기
+    fireEvent.click(screen.getByRole("radio", { name: "전체 페이지" }));
+    expect(screen.queryByRole("group", { name: "고른 페이지" })).toBeNull();
+    expect(screen.getByText(/^13페이지/)).toBeInTheDocument();
+  });
+
+  it("한 달 PDF만 고르면 PDF 다운로드", async () => {
+    const { ExportDialog } = await import("../ExportDialog");
+    useDoc.setState({ doc: defaultDoc(), page: 1 });
+    render(<ExportDialog onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "고른 페이지만" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "페이지별 PNG 이미지" }));
+    // 기본 인쇄용은 합본 PDF가 켜져 있다 → 파일 하나(합본)
+    expect(screen.getByRole("button", { name: "PDF 다운로드" })).toBeEnabled();
+  });
+});

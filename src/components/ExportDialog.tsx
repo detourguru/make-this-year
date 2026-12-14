@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { defaultExportOptions, exportZip, hasOutput, safeDpi, type ExportOptions } from "@/lib/export";
+import {
+  defaultExportOptions,
+  downloadName,
+  exportDownload,
+  hasOutput,
+  pageIndexes,
+  plannedFiles,
+  safeDpi,
+  selectedPages,
+  type ExportOptions,
+} from "@/lib/export";
+import { monthLabel } from "@/lib/calendar";
 import { dpiLevel, effectiveDpi } from "@/lib/layout";
 import { useAssets, useDoc } from "@/lib/store";
-import { pageIndexes } from "@/lib/export";
 import { computeHolidays } from "@/lib/holidays";
 import { HelpTip } from "./ui";
 
@@ -13,10 +23,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const holidays = useAssets((s) => s.holidays);
   const [opts, setOpts] = useState<ExportOptions>(() => defaultExportOptions(doc));
   const screenPx = doc.paper.pixels;
+  const current = useDoc((s) => s.page);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const pages = pageIndexes(doc);
+  const allPages = pageIndexes(doc);
+  const pages = selectedPages(doc, opts);
+  const files = plannedFiles(doc, opts);
+  const single = files.length === 1;
   const empty = pages.filter((i) => !doc.photos[i].imageId).length;
   const lowRes = pages.filter((i) => dpiLevel(effectiveDpi(doc, i)) === "bad").length;
   const actualDpi = safeDpi(doc, opts.dpi);
@@ -28,11 +42,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setProgress({ done: 0, total: pages.length });
     try {
       const list = holidays?.year === doc.year ? holidays.list : computeHolidays(doc.year);
-      const blob = await exportZip(doc, list, opts, (done, total) => setProgress({ done, total }));
+      const { blob, filename } = await exportDownload(doc, list, opts, (done, total) => setProgress({ done, total }));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `calendar-${doc.year}.zip`;
+      a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       onClose();
@@ -69,8 +83,59 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           )}
         </p>
 
+        <div className="mt-5">
+          <div className="flex items-center gap-1.5 text-[13px] font-medium text-stone-900">
+            페이지
+            <HelpTip label="페이지 선택 도움말">
+              고른 결과가 파일 하나뿐이면(예: 한 달만 PNG) ZIP 없이 그 파일을 바로 받아요. 여러 개면 ZIP으로 묶어요.
+            </HelpTip>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-1 text-[13px]" role="radiogroup" aria-label="내보낼 페이지">
+            {(
+              [
+                [false, "전체 페이지"],
+                [true, "고른 페이지만"],
+              ] as const
+            ).map(([pick, label]) => {
+              const on = (opts.pages !== undefined) === pick;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setOpts({ ...opts, pages: pick ? (opts.pages ?? [current]) : undefined })}
+                  className={`rounded-md py-1.5 ${on ? "bg-white font-medium text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-800"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {opts.pages && (
+            <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-7" role="group" aria-label="고른 페이지">
+              {allPages.map((i) => {
+                const on = opts.pages!.includes(i);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setOpts({ ...opts, pages: on ? opts.pages!.filter((p) => p !== i) : [...opts.pages!, i] })}
+                    className={`rounded-md border py-1.5 text-[12px] ${
+                      on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-600 hover:border-stone-400"
+                    }`}
+                  >
+                    {i === 0 ? "표지" : monthLabel(i, "ko")}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="mt-5 flex flex-col gap-2">
-          {check("combinedPdf", "합본 PDF", `calendar-${doc.year}.pdf, 전체 페이지를 하나로`)}
+          {check("combinedPdf", "합본 PDF", `calendar-${doc.year}.pdf, 고른 페이지를 하나로`)}
           {check("pagePdfs", "페이지별 PDF", "pdf/ 폴더")}
           {check("pngs", "페이지별 PNG 이미지", "images/ 폴더. 무손실이라 화면 배경이나 인쇄 원본으로 쓰기 좋아요.")}
         </div>
@@ -107,7 +172,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               <div className="h-full bg-stone-900 transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
             </div>
             <p className="mt-1.5 text-[12px] text-stone-500">
-              {progress.done < progress.total ? `${progress.done + 1} / ${progress.total} 페이지 만드는 중…` : "ZIP으로 묶는 중…"}
+              {progress.done < progress.total ? `${progress.done + 1} / ${progress.total} 페이지 만드는 중…` : single ? "파일 저장하는 중…" : "ZIP으로 묶는 중…"}
             </p>
           </div>
         )}
@@ -122,7 +187,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             disabled={busy || nothing}
             className="rounded-lg bg-stone-900 px-4 py-2 text-[13px] font-medium text-white hover:bg-stone-700 disabled:opacity-40"
           >
-            {busy ? "만드는 중…" : "ZIP 다운로드"}
+            {busy ? "만드는 중…" : single ? `${downloadName(doc, files).split(".").pop()!.toUpperCase()} 다운로드` : "ZIP 다운로드"}
           </button>
         </div>
       </div>
