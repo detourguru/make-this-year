@@ -14,6 +14,8 @@ const DPI_STYLE = {
   bad: "bg-red-50 text-red-700",
 } as const;
 
+const DPI_SHORT = { ok: "좋음", warn: "주의", bad: "부족" } as const;
+
 const DPI_TEXT = {
   ok: "인쇄 품질 좋음",
   warn: "인쇄하면 약간 흐릴 수 있어요",
@@ -33,18 +35,21 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
   const level = dpiLevel(dpi);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-200 bg-white px-5 py-3 text-[13px]">
+    <div className="relative flex h-14 shrink-0 items-center gap-x-5 border-t border-stone-200 bg-white px-5 py-3 text-[13px]">
       <strong className="w-16 shrink-0 text-stone-900">{page === 0 ? "표지" : monthLabel(page, "ko")}</strong>
 
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg bg-stone-900 px-3 py-1.5 text-white hover:bg-stone-700">
           {hasImage ? "사진 바꾸기" : "사진 올리기"}
         </button>
-        {hasImage && (
-          <button type="button" onClick={() => removeImage(page)} className="rounded-lg border border-stone-200 px-3 py-1.5 text-stone-600 hover:border-stone-400">
-            삭제
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => removeImage(page)}
+          disabled={!hasImage}
+          className="rounded-lg border border-stone-200 px-3 py-1.5 text-stone-600 hover:border-stone-400 disabled:opacity-40 disabled:hover:border-stone-200"
+        >
+          삭제
+        </button>
         <input
           ref={fileRef}
           type="file"
@@ -58,8 +63,9 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
         />
       </div>
 
-      {hasImage && (
-        <label className="flex items-center gap-2 text-stone-600">
+      {/* 사진이 없어도 자리를 지켜서 툴바 높이와 배치가 바뀌지 않게 한다 */}
+      <fieldset disabled={!hasImage} className="contents">
+        <label className={`flex items-center gap-2 text-stone-600 ${hasImage ? "" : "opacity-40"}`}>
           크기
           <input
             type="range"
@@ -74,12 +80,12 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
           <button
             type="button"
             onClick={() => updateSlot(page, { scale: 1, offsetX: 0, offsetY: 0 })}
-            className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline"
+            className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline disabled:no-underline"
           >
             맞춤
           </button>
         </label>
-      )}
+      </fieldset>
 
       <div className="flex items-center gap-1">
         <span className="mr-1 text-stone-600">프레임</span>
@@ -106,13 +112,36 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
         ))}
       </div>
 
-      {level && (
-        <span className={`rounded-full px-2.5 py-1 text-[12px] ${DPI_STYLE[level]}`}>
-          {dpi} DPI · {DPI_TEXT[level]}
+      <span
+        title={level ? DPI_TEXT[level] : "사진을 올리면 인쇄 해상도를 알려드려요"}
+        className={`rounded-full px-2.5 py-1 text-[12px] tabular-nums ${level ? DPI_STYLE[level] : "bg-stone-100 text-stone-400"}`}
+      >
+        {level ? `${dpi} DPI · ${DPI_SHORT[level]}` : "— DPI"}
+      </span>
+
+      <span className="group relative ml-auto">
+        <button
+          type="button"
+          aria-label="사진 편집 도움말"
+          className="flex size-6 items-center justify-center rounded-full border border-stone-300 text-[12px] text-stone-500 hover:border-stone-500 hover:text-stone-800"
+        >
+          ?
+        </button>
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 w-64 rounded-lg bg-stone-900 px-3 py-2 text-[12px] leading-relaxed text-white opacity-0 shadow-lg transition group-focus-within:opacity-100 group-hover:opacity-100"
+        >
+          사진을 드래그해서 옮기고, 휠이나 크기 슬라이더로 확대·축소하세요. 편집 화면에 사진 파일을 끌어다 놓아도 올라가요.
+          <br />
+          DPI는 실제 인쇄 해상도예요. 220 이상이면 좋고, 150 미만이면 흐려 보일 수 있어요.
+        </span>
+      </span>
+
+      {error && (
+        <span role="alert" className="absolute bottom-full left-5 mb-2 rounded-md bg-red-600 px-2.5 py-1 text-[12px] text-white shadow">
+          {error}
         </span>
       )}
-      {error && <span className="text-[12px] text-red-600">{error}</span>}
-      {hasImage && <span className="ml-auto text-[11px] text-stone-400">사진을 드래그해 옮기고, 휠로 확대·축소하세요</span>}
     </div>
   );
 }
