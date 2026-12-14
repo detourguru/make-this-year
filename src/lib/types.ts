@@ -68,6 +68,8 @@ export interface CalendarDoc {
     widthMm: number;
     heightMm: number;
     bleedMm: number;
+    /** 화면 배경용이면 정확한 픽셀 크기(방향 반영됨). 이때 mm는 SCREEN_DPI 기준으로 환산한 값 */
+    pixels?: { width: number; height: number };
   };
   theme: ThemeId;
   /** '페이지 전체' 프레임에서 날짜 칸도 판 없이 투명하게 */

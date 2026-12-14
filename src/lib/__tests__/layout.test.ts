@@ -249,3 +249,29 @@ describe("날짜 칸도 투명하게 옵션", () => {
     expect(usesPageFrame(d)).toBe(true);
   });
 });
+
+describe("화면 배경은 바깥 여백이 좁다", () => {
+  it("화면 배경 여백 비율이 인쇄보다 작고, 사진이 더 크게 들어간다", async () => {
+    const { MARGIN_RATIO, pageMargin } = await import("../layout");
+    const { paperForPreset } = await import("../presets");
+    expect(MARGIN_RATIO.screen).toBeLessThan(MARGIN_RATIO.print);
+
+    const phone = { ...defaultDoc(), paper: paperForPreset("iphone-pro", defaultDoc().paper) };
+    // 같은 mm 크기의 인쇄용 종이와 비교
+    const printSame: CalendarDoc = { ...phone, paper: { ...phone.paper, presetId: "custom", pixels: undefined } };
+    expect(pageMargin(phone)).toBeCloseTo(phone.paper.widthMm * MARGIN_RATIO.screen);
+    expect(pageMargin(printSame)).toBeCloseTo(phone.paper.widthMm * MARGIN_RATIO.print);
+
+    for (const i of [0, 1, 12]) {
+      const a = computeLayout(phone, i).photo;
+      const b = computeLayout(printSame, i).photo;
+      expect(a.w * a.h).toBeGreaterThan(b.w * b.h);
+      expect(a.x).toBeCloseTo(pageMargin(phone));
+    }
+  });
+
+  it("인쇄용 여백은 그대로 (A4 짧은 변의 7%)", async () => {
+    const { pageMargin } = await import("../layout");
+    expect(pageMargin(defaultDoc())).toBeCloseTo(210 * 0.07);
+  });
+});

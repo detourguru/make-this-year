@@ -11,11 +11,19 @@ export interface PageLayout {
   title?: Rect;
 }
 
+/** 바깥 여백 비율(짧은 변 기준). 화면 배경은 재단할 일이 없어서 좁게 잡아 사진을 크게 보여준다. */
+export const MARGIN_RATIO = { print: 0.07, screen: 0.04 } as const;
+
+export function pageMargin(doc: CalendarDoc): number {
+  const { widthMm: W, heightMm: H, pixels } = doc.paper;
+  return Math.min(W, H) * (pixels ? MARGIN_RATIO.screen : MARGIN_RATIO.print);
+}
+
 /** 사진 위 · 달력 아래 레이아웃. 모든 좌표는 mm, 재단선 왼쪽 위가 원점 */
 export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
   const W = doc.paper.widthMm;
   const H = doc.paper.heightMm;
-  const m = Math.min(W, H) * 0.07;
+  const m = pageMargin(doc);
 
   if (pageIndex === 0) {
     const titleH = H * 0.16;

@@ -1,13 +1,80 @@
 import type { CalendarDoc, ThemeId, FrameShape, PhotoSlot } from "./types";
 
-export const PAPER_PRESETS = [
-  { id: "a3", label: "A3", w: 297, h: 420 },
-  { id: "a4", label: "A4", w: 210, h: 297 },
-  { id: "a5", label: "A5", w: 148, h: 210 },
-  { id: "postcard", label: "엽서", w: 100, h: 148 },
-  { id: "desk", label: "탁상용", w: 210, h: 150 },
-  { id: "custom", label: "직접 입력", w: 0, h: 0 },
-] as const;
+/** 화면 배경의 픽셀을 mm로 바꿀 때 쓰는 기준. 글자·여백이 mm 비례라서 이 값으로 화면 크기를 '종이'처럼 다룬다. */
+export const SCREEN_DPI = 300;
+export const pxToMm = (px: number) => (px * 25.4) / SCREEN_DPI;
+
+export interface PaperPreset {
+  id: string;
+  label: string;
+  group: "print" | "screen";
+  /** mm (인쇄용). 화면용은 px에서 환산 */
+  w: number;
+  h: number;
+  /** 화면용 픽셀 [가로, 세로] */
+  px?: [number, number];
+}
+
+const screen = (id: string, label: string, w: number, h: number): PaperPreset => ({
+  id,
+  label,
+  group: "screen",
+  w: pxToMm(w),
+  h: pxToMm(h),
+  px: [w, h],
+});
+
+export const PAPER_PRESETS: PaperPreset[] = [
+  { id: "a3", label: "A3", group: "print", w: 297, h: 420 },
+  { id: "a4", label: "A4", group: "print", w: 210, h: 297 },
+  { id: "a5", label: "A5", group: "print", w: 148, h: 210 },
+  { id: "postcard", label: "엽서", group: "print", w: 100, h: 148 },
+  { id: "desk", label: "탁상용", group: "print", w: 210, h: 150 },
+  { id: "custom", label: "직접 입력 (mm)", group: "print", w: 0, h: 0 },
+  screen("iphone-pro", "iPhone 16·17 Pro", 1206, 2622),
+  screen("galaxy-s25", "Galaxy S25", 1080, 2340),
+  screen("macbook-air-13", "MacBook Air 13″", 2560, 1664),
+  screen("laptop-fhd", "노트북 FHD", 1920, 1080),
+  { id: "custom-screen", label: "화면 직접 입력 (px)", group: "screen", w: 0, h: 0 },
+];
+
+type Paper = CalendarDoc["paper"];
+
+/**
+ * 프리셋을 골랐을 때의 용지.
+ * 인쇄용: 탁상용처럼 원래 가로인 규격은 그대로, 나머지는 현재 방향 유지.
+ * 화면용: 기기 고유 방향 그대로, 재단 여백 없음.
+ */
+export function paperForPreset(id: string, current: Paper): Paper {
+  const p = PAPER_PRESETS.find((x) => x.id === id);
+  if (!p) return current;
+  if (id === "custom") return { ...current, presetId: id, pixels: undefined };
+  if (id === "custom-screen") {
+    const px = current.pixels ?? { width: 1080, height: 2340 };
+    return { presetId: id, widthMm: pxToMm(px.width), heightMm: pxToMm(px.height), bleedMm: 0, pixels: px };
+  }
+  if (p.px) {
+    return { presetId: id, widthMm: p.w, heightMm: p.h, bleedMm: 0, pixels: { width: p.px[0], height: p.px[1] } };
+  }
+  const landscape = current.widthMm > current.heightMm;
+  const [w, h] = landscape === p.w > p.h ? [p.w, p.h] : [p.h, p.w];
+  return { ...current, presetId: id, widthMm: w, heightMm: h, pixels: undefined };
+}
+
+/** 가로·세로 방향 바꾸기 (화면용이면 픽셀도) */
+export function swapOrientation(paper: Paper): Paper {
+  return {
+    ...paper,
+    widthMm: paper.heightMm,
+    heightMm: paper.widthMm,
+    ...(paper.pixels ? { pixels: { width: paper.pixels.height, height: paper.pixels.width } } : {}),
+  };
+}
+
+/** 화면 크기를 픽셀로 직접 입력 */
+export function withPixels(paper: Paper, width: number, height: number): Paper {
+  return { ...paper, presetId: "custom-screen", bleedMm: 0, pixels: { width, height }, widthMm: pxToMm(width), heightMm: pxToMm(height) };
+}
 
 export const FRAMES: { id: FrameShape; label: string }[] = [
   { id: "rect", label: "사각형" },

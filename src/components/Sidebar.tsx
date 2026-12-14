@@ -1,7 +1,7 @@
 "use client";
 
 import { usesPageFrame } from "@/lib/layout";
-import { applyTheme, FONTS, FRAMES, PAPER_PRESETS, THEMES } from "@/lib/presets";
+import { applyTheme, FONTS, FRAMES, PAPER_PRESETS, paperForPreset, swapOrientation, THEMES, withPixels } from "@/lib/presets";
 import { useAssets, useDoc } from "@/lib/store";
 import type { CalendarDoc, ThemeId } from "@/lib/types";
 import { CustomHolidaySection } from "./CustomHolidays";
@@ -60,39 +60,56 @@ function BasicSection() {
   const doc = useDoc((s) => s.doc);
   const update = useDoc((s) => s.update);
   const updatePaper = useDoc((s) => s.updatePaper);
-  const { widthMm: w, heightMm: h, presetId, bleedMm } = doc.paper;
+  const paper = doc.paper;
+  const { widthMm: w, heightMm: h, presetId, bleedMm, pixels } = paper;
   const landscape = w > h;
-
-  const pickPreset = (id: string) => {
-    const p = PAPER_PRESETS.find((x) => x.id === id);
-    if (!p || id === "custom") return updatePaper({ presetId: "custom" });
-    // 탁상용처럼 원래 가로인 규격은 그대로, 나머지는 현재 방향을 유지
-    const [pw, ph] = landscape === p.w > p.h ? [p.w, p.h] : [p.h, p.w];
-    updatePaper({ presetId: id, widthMm: pw, heightMm: ph });
-  };
+  const group = (g: "print" | "screen") => PAPER_PRESETS.filter((p) => p.group === g);
+  const optionLabel = (p: (typeof PAPER_PRESETS)[number]) =>
+    p.px ? `${p.label} (${p.px[0]}×${p.px[1]}px)` : p.w ? `${p.label} (${p.w}×${p.h}mm)` : p.label;
 
   return (
     <Section title="기본">
       <Field label="연도">
         <NumberInput value={doc.year} min={1950} max={2050} onChange={(year) => update({ year })} />
       </Field>
-      <Field label="용지">
-        <select className={inputClass} value={presetId} onChange={(e) => pickPreset(e.target.value)}>
-          {PAPER_PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-              {p.w ? ` (${p.w}×${p.h}mm)` : ""}
-            </option>
-          ))}
+      <Field label="크기" hint="인쇄용은 mm, 화면 배경(휴대폰·노트북)은 기기 해상도 그대로 픽셀로 내보내요.">
+        <select aria-label="크기" className={inputClass} value={presetId} onChange={(e) => update({ paper: paperForPreset(e.target.value, paper) })}>
+          <optgroup label="인쇄">
+            {group("print").map((p) => (
+              <option key={p.id} value={p.id}>
+                {optionLabel(p)}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="화면 배경">
+            {group("screen").map((p) => (
+              <option key={p.id} value={p.id}>
+                {optionLabel(p)}
+              </option>
+            ))}
+          </optgroup>
         </select>
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="가로">
-          <NumberInput value={w} min={50} max={1000} suffix="mm" onChange={(v) => updatePaper({ widthMm: v, presetId: "custom" })} />
-        </Field>
-        <Field label="세로">
-          <NumberInput value={h} min={50} max={1000} suffix="mm" onChange={(v) => updatePaper({ heightMm: v, presetId: "custom" })} />
-        </Field>
+        {pixels ? (
+          <>
+            <Field label="가로">
+              <NumberInput value={pixels.width} min={320} max={8000} suffix="px" onChange={(v) => update({ paper: withPixels(paper, v, pixels.height) })} />
+            </Field>
+            <Field label="세로">
+              <NumberInput value={pixels.height} min={320} max={8000} suffix="px" onChange={(v) => update({ paper: withPixels(paper, pixels.width, v) })} />
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="가로">
+              <NumberInput value={w} min={50} max={1000} suffix="mm" onChange={(v) => updatePaper({ widthMm: v, presetId: "custom" })} />
+            </Field>
+            <Field label="세로">
+              <NumberInput value={h} min={50} max={1000} suffix="mm" onChange={(v) => updatePaper({ heightMm: v, presetId: "custom" })} />
+            </Field>
+          </>
+        )}
       </div>
       <Segmented
         value={landscape ? "landscape" : "portrait"}
@@ -101,12 +118,14 @@ function BasicSection() {
           { value: "landscape", label: "가로 방향" },
         ]}
         onChange={(v) => {
-          if ((v === "landscape") !== landscape) updatePaper({ widthMm: h, heightMm: w });
+          if ((v === "landscape") !== landscape) update({ paper: swapOrientation(paper) });
         }}
       />
-      <Field label="재단 여백 (bleed)" hint="인쇄소에서 요구할 때만 쓰세요. 보통 3mm예요. 미리보기의 분홍 점선이 재단선입니다.">
-        <NumberInput value={bleedMm} min={0} max={10} step={0.5} suffix="mm" onChange={(v) => updatePaper({ bleedMm: v })} />
-      </Field>
+      {!pixels && (
+        <Field label="재단 여백 (bleed)" hint="인쇄소에서 요구할 때만 쓰세요. 보통 3mm예요. 미리보기의 분홍 점선이 재단선입니다.">
+          <NumberInput value={bleedMm} min={0} max={10} step={0.5} suffix="mm" onChange={(v) => updatePaper({ bleedMm: v })} />
+        </Field>
+      )}
     </Section>
   );
 }

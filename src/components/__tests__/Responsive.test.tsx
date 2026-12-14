@@ -139,3 +139,41 @@ describe("편집 캔버스 두 손가락 핀치", () => {
     expect(offsetX()).toBe(0);
   });
 });
+
+describe("화면 배경 크기 UI", () => {
+  it("화면 배경을 고르면 px로 입력하고 재단 여백은 숨긴다", () => {
+    render(<Sidebar />);
+    expect(screen.getByText("재단 여백 (bleed)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("크기"), { target: { value: "galaxy-s25" } });
+    expect(useDoc.getState().doc.paper.pixels).toEqual({ width: 1080, height: 2340 });
+    expect(screen.queryByText("재단 여백 (bleed)")).toBeNull();
+    expect(screen.getAllByText("px")).toHaveLength(2);
+    expect(screen.getByDisplayValue("1080")).toBeInTheDocument();
+  });
+
+  it("인쇄·화면 배경이 그룹으로 나뉜다", () => {
+    render(<Sidebar />);
+    const groups = [...screen.getByLabelText("크기").querySelectorAll("optgroup")].map((g) => g.label);
+    expect(groups).toEqual(["인쇄", "화면 배경"]);
+  });
+});
+
+describe("내보내기 창 (화면 배경)", () => {
+  it("DPI 선택 대신 픽셀 크기를 보여주고 PNG만 기본 선택", async () => {
+    const { ExportDialog } = await import("../ExportDialog");
+    const { paperForPreset } = await import("@/lib/presets");
+    useDoc.setState({ doc: { ...defaultDoc(), paper: paperForPreset("iphone-pro", defaultDoc().paper) } });
+    render(<ExportDialog onClose={vi.fn()} />);
+    expect(screen.getByText(/1206×2622px/)).toBeInTheDocument();
+    expect(screen.queryByText("해상도")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "페이지별 PNG 이미지" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "합본 PDF" })).not.toBeChecked();
+  });
+
+  it("인쇄용은 DPI 선택이 있다", async () => {
+    const { ExportDialog } = await import("../ExportDialog");
+    render(<ExportDialog onClose={vi.fn()} />);
+    expect(screen.getByText("해상도")).toBeInTheDocument();
+    expect(screen.queryByText(/JPG/)).toBeNull();
+  });
+});
