@@ -106,7 +106,7 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
 }
 
 /** close()된 ImageBitmap은 크기가 0이 되고 drawImage에서 예외가 난다 */
-function isDrawable(img: CanvasImageSource | undefined): img is CanvasImageSource {
+export function isDrawable(img: CanvasImageSource | undefined): img is CanvasImageSource {
   if (!img) return false;
   if (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap) return img.width > 0 && img.height > 0;
   return true;
@@ -182,20 +182,28 @@ function drawHeader(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect) {
   ctx.fillText(label, r.x, base);
 
   ctx.textAlign = "right";
-  const showYear = !(THEMES[doc.theme].grid === "handdrawn" && doc.showYearFooter);
-  if (showYear) {
-    ctx.fillStyle = c.text;
-    ctx.font = font(400, r.h * 0.22, bf);
-    ctx.fillText(String(doc.year), r.x + r.w, base);
-  }
+  ctx.fillStyle = c.text;
+  ctx.font = font(400, r.h * 0.22, bf);
+  ctx.fillText(String(doc.year), r.x + r.w, base);
   ctx.fillStyle = c.muted;
-  ctx.font = font(400, r.h * (showYear ? 0.16 : 0.24), bf);
-  ctx.fillText(monthSubLabel(month, doc.monthLabel), r.x + r.w, showYear ? base - r.h * 0.3 : base);
+  ctx.font = font(400, r.h * 0.16, bf);
+  ctx.fillText(monthSubLabel(month, doc.monthLabel), r.x + r.w, base - r.h * 0.3);
 }
 
 function dayColor(doc: CalendarDoc, dow: number, off: boolean) {
   const c = doc.colors;
   return off || dow === 0 ? c.sunday : dow === 6 ? c.saturday : c.text;
+}
+
+/** 날짜 칸 하나의 색. 커스텀 기념일 색이 요일·휴일 색보다 우선한다. */
+export function dateStyle(doc: CalendarDoc, dow: number, hs: Holiday[]) {
+  const off = hs.some((h) => h.isOff);
+  const custom = hs.find((h) => h.textColor)?.textColor;
+  return {
+    number: custom ?? dayColor(doc, dow, off),
+    name: custom ?? (off ? doc.colors.sunday : doc.colors.muted),
+    bg: hs.find((h) => h.bgColor)?.bgColor,
+  };
 }
 
 function holidayNames(hs: Holiday[]) {
@@ -241,13 +249,23 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
       if (!day) return;
       const x = r.x + di * cellW;
       const hs = holidays.get(isoDate(doc.year, month, day)) ?? [];
+      const st = dateStyle(doc, headers[di][1], hs);
+
+      if (st.bg) {
+        const inset = Math.min(cellW, cellH) * 0.04;
+        ctx.fillStyle = st.bg;
+        ctx.beginPath();
+        ctx.roundRect(x + inset, y + inset, cellW - 2 * inset, cellH - 2 * inset, Math.min(cellW, cellH) * 0.08);
+        ctx.fill();
+      }
 
       ctx.textBaseline = "top";
-      ctx.fillStyle = dayColor(doc, headers[di][1], hs.some((h) => h.isOff));
+      ctx.fillStyle = st.number;
       ctx.font = font(400, numSize, bf);
       ctx.fillText(String(day), x + pad, y + cellH * 0.12);
 
       if (doc.showHolidayNames && hs.length) {
+        ctx.fillStyle = st.name;
         ctx.font = font(400, numSize * 0.36, bf);
         ctx.fillText(ellipsize(ctx, holidayNames(hs), cellW - pad * 1.5), x + pad, y + cellH * 0.12 + numSize * 1.12);
       }
@@ -262,21 +280,23 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
 }
 
 /**
- * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 8% · 손그림 격자 85% · 연도 7%.
+ * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 8% · 나머지는 격자.
  * 주 수(4~6)가 달라도 전체 높이는 같고 행 높이만 바뀐다.
  */
+export function handdrawnGridGeometry(r: Rect, rows: number) {
+  const headH = r.h * 0.08;
+  const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
+  return { headH, grid, cellW: grid.w / 7, cellH: grid.h / rows };
+}
+
 function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holidays: Map<string, Holiday[]>) {
-  const { body: bf, title: tf } = doc.fonts;
+  const { body: bf } = doc.fonts;
   const c = doc.colors;
   const rand = rng(doc.year * 1000 + month * 7 + doc.weekStart);
   const weeks = monthWeeks(doc.year, month, doc.weekStart);
   const headers = weekdayHeaders(THEMES[doc.theme].weekdays === "en" ? "en" : doc.monthLabel, doc.weekStart);
 
-  const headH = r.h * 0.08;
-  const footH = doc.showYearFooter ? r.h * 0.07 : 0;
-  const g: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH - footH };
-  const cellW = g.w / 7;
-  const cellH = g.h / weeks.length;
+  const { headH, grid: g, cellW, cellH } = handdrawnGridGeometry(r, weeks.length);
   const unit = Math.min(cellW, cellH);
   const pad = unit * 0.1;
   const numSize = Math.min(cellH * 0.24, cellW * 0.28);
@@ -293,6 +313,17 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
     ctx.fillText(label, 0, 0);
     ctx.restore();
   });
+
+  // 기념일 배경색은 선 아래에 깔아서 손그림 선이 가려지지 않게 한다
+  weeks.forEach((week, wi) =>
+    week.forEach((day, di) => {
+      if (!day) return;
+      const bg = dateStyle(doc, headers[di][1], holidays.get(isoDate(doc.year, month, day)) ?? []).bg;
+      if (!bg) return;
+      ctx.fillStyle = bg;
+      ctx.fillRect(g.x + di * cellW, g.y + wi * cellH, cellW, cellH);
+    }),
+  );
 
   // 손그림 격자: 바깥선은 조금 더 굵게, 선마다 잉크 농도가 다르다
   const lw = Math.max(0.22, unit * 0.018);
@@ -321,16 +352,16 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
       const x = g.x + di * cellW;
       const right = x + cellW - pad;
       const hs = holidays.get(isoDate(doc.year, month, day)) ?? [];
-      const off = hs.some((h) => h.isOff);
+      const st = dateStyle(doc, headers[di][1], hs);
 
       ctx.textAlign = "right";
       ctx.textBaseline = "top";
-      ctx.fillStyle = dayColor(doc, headers[di][1], off);
+      ctx.fillStyle = st.number;
       ctx.font = font(700, numSize, bf);
       ctx.fillText(String(day), right, y + pad * 0.9);
 
       if (doc.showHolidayNames && hs.length) {
-        ctx.fillStyle = off ? c.sunday : c.muted;
+        ctx.fillStyle = st.name;
         ctx.font = font(400, numSize * 0.42, bf);
         ctx.fillText(ellipsize(ctx, holidayNames(hs), cellW - pad * 2), right, y + pad * 0.9 + numSize * 1.1);
       }
@@ -345,14 +376,6 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
   });
 
   if (doc.showNotes) drawNotesLabel(ctx, doc, weeks, g, cellW, cellH, pad);
-
-  if (footH) {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = c.muted;
-    ctx.font = font(400, footH * 0.42, tf);
-    spacedText(ctx, String(doc.year), g.x + g.w / 2, g.y + g.h + footH * 0.58, footH * 0.42 * 0.7);
-  }
 }
 
 /** 첫 번째 빈 칸(없으면 마지막 빈 칸)의 왼쪽 위에 검은 NOTES 라벨 */

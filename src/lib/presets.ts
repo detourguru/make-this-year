@@ -149,7 +149,6 @@ export function defaultDoc(): CalendarDoc {
     frame: "rect",
     theme: "vintage",
     showNotes: true,
-    showYearFooter: true,
     fonts: { ...THEMES.vintage.fonts },
     colors: { ...THEMES.vintage.colors },
     customHolidays: [],

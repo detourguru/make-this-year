@@ -77,13 +77,37 @@ export function computeHolidays(year: number): Holiday[] {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * 커스텀 기념일이 그 해 달력에서 떨어지는 날짜들.
+ * 음력 날짜는 음력 연도 두 개(전년, 당년)를 확인한다. 음력 12월은 다음 해 1~2월이 될 수 있기 때문.
+ * 그 달에 없는 음력 30일은 29일로 본다.
+ */
+export function customHolidayDates(year: number, c: CustomHoliday): string[] {
+  if (c.calendar !== "lunar") return [isoDate(year, c.month, c.day)];
+  const out: string[] = [];
+  for (const ly of [year - 1, year]) {
+    const d = lunarToSolar(ly, c.month, c.day) ?? (c.day === 30 ? lunarToSolar(ly, c.month, 29) : null);
+    if (d && d.getFullYear() === year) out.push(key(d));
+  }
+  return out;
+}
+
 /** 날짜(YYYY-MM-DD)별 공휴일 + 커스텀 기념일 */
 export function holidayIndex(year: number, holidays: Holiday[], custom: CustomHoliday[]) {
   const map = new Map<string, Holiday[]>();
   const add = (h: Holiday) => map.set(h.date, [...(map.get(h.date) ?? []), h]);
   holidays.forEach(add);
   for (const c of custom) {
-    add({ date: isoDate(year, c.month, c.day), name: c.name, isOff: c.isOff });
+    const mode = c.colorMode ?? "none";
+    for (const date of customHolidayDates(year, c)) {
+      add({
+        date,
+        name: c.name,
+        isOff: c.isOff,
+        ...(mode === "text" && c.color ? { textColor: c.color } : {}),
+        ...(mode === "background" && c.color ? { bgColor: c.color } : {}),
+      });
+    }
   }
   return map;
 }

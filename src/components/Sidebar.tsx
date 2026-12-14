@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { daysInMonth } from "@/lib/calendar";
 import { applyTheme, FONTS, FRAMES, LAYOUTS, PAPER_PRESETS, THEMES } from "@/lib/presets";
 import { useAssets, useDoc } from "@/lib/store";
 import type { CalendarDoc, ThemeId } from "@/lib/types";
+import { CustomHolidaySection } from "./CustomHolidays";
 import { Field, FramePicker, inputClass, NumberInput, Section, Segmented, Toggle } from "./ui";
 
 export function Sidebar() {
@@ -169,12 +168,7 @@ function DesignSection() {
           })}
         </div>
       </Field>
-      {handdrawn && (
-        <>
-          <Toggle label="빈 칸에 NOTES 라벨" checked={doc.showNotes} onChange={(showNotes) => update({ showNotes })} />
-          <Toggle label="달력 아래 연도 표시" checked={doc.showYearFooter} onChange={(showYearFooter) => update({ showYearFooter })} />
-        </>
-      )}
+      {handdrawn && <Toggle label="빈 칸에 NOTES 라벨" checked={doc.showNotes} onChange={(showNotes) => update({ showNotes })} />}
       <Field label="레이아웃">
         <div className="flex flex-col gap-1">
           {LAYOUTS.map((l) => (
@@ -224,74 +218,6 @@ function DesignSection() {
           ))}
         </div>
       </Field>
-    </Section>
-  );
-}
-
-function CustomHolidaySection() {
-  const doc = useDoc((s) => s.doc);
-  const add = useDoc((s) => s.addCustomHoliday);
-  const remove = useDoc((s) => s.removeCustomHoliday);
-  const [form, setForm] = useState({ month: 1, day: 1, name: "", isOff: false });
-  const maxDay = daysInMonth(2024, form.month); // 윤년 기준이라 2/29도 입력 가능
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim()) return;
-    add({ ...form, name: form.name.trim(), day: Math.min(form.day, maxDay) });
-    setForm((f) => ({ ...f, name: "" }));
-  };
-
-  return (
-    <Section title="기념일 · 커스텀 공휴일">
-      <form onSubmit={submit} className="flex flex-col gap-2">
-        <div className="grid grid-cols-[1fr_1fr_2fr] gap-1.5">
-          <select className={inputClass} value={form.month} onChange={(e) => setForm({ ...form, month: +e.target.value })}>
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1}월
-              </option>
-            ))}
-          </select>
-          <select className={inputClass} value={Math.min(form.day, maxDay)} onChange={(e) => setForm({ ...form, day: +e.target.value })}>
-            {Array.from({ length: maxDay }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1}일
-              </option>
-            ))}
-          </select>
-          <input
-            className={inputClass}
-            placeholder="이름 (예: 엄마 생일)"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        </div>
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-1.5 text-[13px] text-stone-600">
-            <input type="checkbox" checked={form.isOff} onChange={(e) => setForm({ ...form, isOff: e.target.checked })} />
-            휴일로 표시 (빨간 날)
-          </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-[13px] text-white disabled:opacity-40" disabled={!form.name.trim()}>
-            추가
-          </button>
-        </div>
-      </form>
-      {doc.customHolidays.length > 0 && (
-        <ul className="flex flex-col divide-y divide-stone-100 rounded-lg border border-stone-200">
-          {doc.customHolidays.map((h) => (
-            <li key={h.id} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px]">
-              <span className="w-14 shrink-0 text-stone-500">
-                {h.month}/{h.day}
-              </span>
-              <span className={`flex-1 truncate ${h.isOff ? "text-red-600" : "text-stone-800"}`}>{h.name}</span>
-              <button type="button" onClick={() => remove(h.id)} className="text-stone-400 hover:text-stone-800" aria-label={`${h.name} 삭제`}>
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Section>
   );
 }

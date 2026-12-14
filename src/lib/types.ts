@@ -39,13 +39,24 @@ export interface CustomHoliday {
   name: string;
   /** true면 휴일(일요일 색)로 표시 */
   isOff: boolean;
+  /** month/day가 양력인지 음력인지. 없으면 양력 */
+  calendar?: "solar" | "lunar";
+  /** 날짜 칸을 꾸미는 방식. 없으면 none */
+  colorMode?: DateColorMode;
+  color?: string;
 }
+
+export type DateColorMode = "none" | "text" | "background";
 
 export interface Holiday {
   /** YYYY-MM-DD */
   date: string;
   name: string;
   isOff: boolean;
+  /** 커스텀 기념일이 지정한 날짜 글자색 */
+  textColor?: string;
+  /** 커스텀 기념일이 지정한 날짜 칸 배경색 */
+  bgColor?: string;
 }
 
 export interface CalendarDoc {
@@ -60,8 +71,6 @@ export interface CalendarDoc {
   theme: ThemeId;
   /** 빈 칸에 NOTES 라벨 (손그림 격자 테마) */
   showNotes: boolean;
-  /** 달력 아래 자간 넓힌 연도 (손그림 격자 테마) */
-  showYearFooter: boolean;
   weekStart: 0 | 1;
   monthLabel: MonthLabelStyle;
   lunar: LunarMode;
