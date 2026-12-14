@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { saveImage } from "@/lib/images";
 import { useDoc } from "@/lib/store";
 import { ExportDialog } from "./ExportDialog";
@@ -30,6 +30,7 @@ function EditorInner() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const upload = async (file: File) => {
     setError(null);
@@ -103,14 +104,19 @@ function EditorInner() {
               if (f) void upload(f);
             }}
           >
-            <PageCanvas pageIndex={page} interactive />
-            <button
-              type="button"
-              onClick={() => setPreviewing(true)}
-              className="absolute top-3 right-3 rounded-md bg-white/90 px-2.5 py-1 text-[12px] text-stone-600 shadow-sm hover:text-stone-900"
-            >
-              크게 보기
-            </button>
+            <PageCanvas pageIndex={page} interactive onPickPhoto={() => fileRef.current?.click()} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              data-testid="canvas-file-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(f);
+                e.target.value = "";
+              }}
+            />
             {dropping && (
               <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-2xl border-2 border-dashed border-stone-400 text-sm text-stone-600">
                 여기에 놓으면 이 페이지 사진으로 들어가요

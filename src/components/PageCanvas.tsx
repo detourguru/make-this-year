@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { distance, pinchScale, type Point } from "@/lib/gesture";
-import { photoPlacement } from "@/lib/layout";
+import { shapeBox } from "@/lib/frames";
+import { frameOf, photoArea, photoPlacement } from "@/lib/layout";
 import { pageSizePx, renderPage } from "@/lib/render";
 import { useAssets, useDoc } from "@/lib/store";
 import { useHolidayMap } from "./hooks";
@@ -13,16 +14,19 @@ interface Props {
   interactive?: boolean;
   /** 썸네일처럼 자주 다시 그릴 필요 없는 곳에서 렌더를 늦춘다 */
   debounceMs?: number;
+  /** 사진이 없는 프레임("사진을 올려 주세요")을 누르면 호출. 파일 선택 창을 띄우는 데 쓴다. */
+  onPickPhoto?: () => void;
 }
 
 const ZOOM_MIN = 0.3;
 const ZOOM_MAX = 5;
 
-export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
+export function PageCanvas({ pageIndex, interactive, debounceMs = 0, onPickPhoto }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [hoverPhoto, setHoverPhoto] = useState(false);
+  const [hoverEmpty, setHoverEmpty] = useState(false);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   // 화면을 누르고 있는 손가락(포인터)들. 두 개면 핀치로 확대·축소한다.
@@ -87,6 +91,14 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
     return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
   };
 
+  /** 사진이 아직 없는 프레임 위인지 */
+  const hitEmptyFrame = (e: { clientX: number; clientY: number }) => {
+    if (!onPickPhoto || doc.photos[pageIndex].imageId) return false;
+    const b = shapeBox(frameOf(doc, pageIndex), photoArea(doc, pageIndex));
+    const p = toMm(e);
+    return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+  };
+
   // 휠 확대/축소: 페이지 스크롤을 막아야 해서 passive가 아닌 리스너로 붙인다
   const wheelState = useRef({ doc, pageIndex, updateSlot, hitPhoto });
   useEffect(() => {
@@ -141,6 +153,7 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
         onPointerMove: (e: React.PointerEvent) => {
           if (!pointers.current.has(e.pointerId)) {
             setHoverPhoto(hitPhoto(e));
+            setHoverEmpty(hitEmptyFrame(e));
             return;
           }
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -159,7 +172,14 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
         },
         onPointerUp: (e: React.PointerEvent) => endPointer(e.pointerId),
         onPointerCancel: (e: React.PointerEvent) => endPointer(e.pointerId),
-        onPointerLeave: () => setHoverPhoto(false),
+        onPointerLeave: () => {
+          setHoverPhoto(false);
+          setHoverEmpty(false);
+        },
+        // 파일 창은 사용자 동작(click) 안에서 열어야 브라우저가 막지 않는다
+        onClick: (e: React.MouseEvent) => {
+          if (hitEmptyFrame(e)) onPickPhoto?.();
+        },
       }
     : {};
 
@@ -170,7 +190,7 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
         {...handlers}
         style={{ width: box.w, height: box.h }}
         className={`touch-none bg-white shadow-[0_2px_16px_rgba(0,0,0,0.12)] ${
-          interactive && (dragging ? "cursor-grabbing" : hoverPhoto ? "cursor-grab" : "")
+          interactive && (dragging ? "cursor-grabbing" : hoverPhoto ? "cursor-grab" : hoverEmpty ? "cursor-pointer" : "")
         }`}
       />
     </div>

@@ -177,3 +177,45 @@ describe("내보내기 창 (화면 배경)", () => {
     expect(screen.queryByText(/JPG/)).toBeNull();
   });
 });
+
+describe("빈 프레임을 눌러 사진 올리기", () => {
+  const rect = { left: 0, top: 0, width: 210, height: 297, right: 210, bottom: 297, x: 0, y: 0, toJSON: () => ({}) };
+  const setup = (withImage: boolean, frame?: "page") => {
+    const doc = defaultDoc();
+    if (frame) doc.frame = frame;
+    if (withImage) {
+      doc.images = { img: { id: "img", name: "a.jpg", width: 6000, height: 4000 } };
+      doc.photos[1] = { ...doc.photos[1], imageId: "img" };
+    }
+    useDoc.setState({ doc });
+    const pick = vi.fn();
+    const { container } = render(<PageCanvas pageIndex={1} interactive onPickPhoto={pick} />);
+    const canvas = container.querySelector("canvas")!;
+    canvas.getBoundingClientRect = () => rect; // 화면 1px = 1mm (A4)
+    return { canvas, pick };
+  };
+
+  it("사진이 없는 프레임을 누르면 파일 선택을 연다", () => {
+    const { canvas, pick } = setup(false);
+    fireEvent.click(canvas, { clientX: 105, clientY: 80 });
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
+  it("달력 부분을 누르면 열지 않는다", () => {
+    const { canvas, pick } = setup(false);
+    fireEvent.click(canvas, { clientX: 105, clientY: 250 });
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it("사진이 이미 있으면 열지 않는다 (드래그와 겹치지 않게)", () => {
+    const { canvas, pick } = setup(true);
+    fireEvent.click(canvas, { clientX: 105, clientY: 80 });
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it("페이지 전체 프레임이면 어디를 눌러도 연다", () => {
+    const { canvas, pick } = setup(false, "page");
+    fireEvent.click(canvas, { clientX: 105, clientY: 250 });
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+});
