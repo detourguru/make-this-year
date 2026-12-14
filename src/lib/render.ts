@@ -105,10 +105,18 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
   ctx.restore();
 }
 
+/** close()된 ImageBitmap은 크기가 0이 되고 drawImage에서 예외가 난다 */
+function isDrawable(img: CanvasImageSource | undefined): img is CanvasImageSource {
+  if (!img) return false;
+  if (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap) return img.width > 0 && img.height > 0;
+  return true;
+}
+
 function drawPhoto(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: RenderOptions) {
   const slot = doc.photos[pageIndex];
   const meta = slot.imageId ? doc.images[slot.imageId] : undefined;
-  const img = slot.imageId ? opts.images[slot.imageId] : undefined;
+  const candidate = slot.imageId ? opts.images[slot.imageId] : undefined;
+  const img = isDrawable(candidate) ? candidate : undefined;
   const { box, rect } = photoPlacement(doc, pageIndex, meta?.width ?? 1, meta?.height ?? 1);
   const path = new Path2D(framePath(frameOf(doc, pageIndex), box));
 

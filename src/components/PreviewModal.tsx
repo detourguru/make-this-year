@@ -58,7 +58,12 @@ export function PreviewModal({ onClose }: { onClose: () => void }) {
     });
     return () => {
       alive = false;
-      loaded?.close();
+      if (loaded) {
+        // 닫은 비트맵을 state에 남겨 두면 다음 렌더에서 drawImage가 "detached" 오류를 낸다
+        const closed = loaded;
+        setOriginal((cur) => (cur?.img === closed ? null : cur));
+        closed.close();
+      }
     };
   }, [imageId]);
 
