@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultDoc } from "@/lib/presets";
 import { useDoc } from "@/lib/store";
@@ -43,5 +43,20 @@ describe("PhotoToolbar (높이가 바뀌지 않는 툴바)", () => {
   it("오류는 툴바 밖에 떠서 높이에 영향을 주지 않는다", () => {
     render(<PhotoToolbar onUpload={vi.fn()} error="이미지 파일만 올릴 수 있어요." />);
     expect(screen.getByRole("alert")).toHaveClass("absolute");
+  });
+
+  it("이 페이지만 '페이지 전체' 프레임으로 바꿀 수 있다", () => {
+    render(<PhotoToolbar onUpload={vi.fn()} error={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "페이지 전체" }));
+    expect(useDoc.getState().doc.photos[1].frame).toBe("page");
+    expect(useDoc.getState().doc.photos[2].frame).toBeNull();
+  });
+
+  it("'페이지 전체' 아이콘은 사각형 아이콘과 다르다", () => {
+    render(<PhotoToolbar onUpload={vi.fn()} error={null} />);
+    const page = screen.getByRole("button", { name: "페이지 전체" }).querySelector("svg")!;
+    const rect = screen.getByRole("button", { name: "사각형" }).querySelector("svg")!;
+    expect(page).toHaveAttribute("data-frame", "page");
+    expect(page.innerHTML).not.toBe(rect.innerHTML);
   });
 });

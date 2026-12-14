@@ -25,6 +25,7 @@ export const FRAMES: { id: FrameShape; label: string }[] = [
   { id: "star", label: "별" },
   { id: "hexagon", label: "육각형" },
   { id: "arch", label: "아치" },
+  { id: "page", label: "페이지 전체" },
 ];
 
 /** 한글을 지원하는 Google Fonts 위주. weights가 하나뿐인 폰트는 굵게가 합성된다. */

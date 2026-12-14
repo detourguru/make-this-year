@@ -32,6 +32,7 @@ export function framePath(shape: FrameShape, b: Rect): string {
   const { x, y, w, h } = b;
   switch (shape) {
     case "rect":
+    case "page":
       return `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
     case "rounded": {
       const r = Math.min(w, h) * 0.08;

@@ -198,6 +198,16 @@ export function Toggle({
 }
 
 export function FrameIcon({ shape, className }: { shape: FrameShape; className?: string }) {
+  if (shape === "page") {
+    // 사진이 페이지를 꽉 채우고 그 위에 달력 판이 얹힌 모양
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden data-frame="page">
+        <rect x="3" y="1" width="18" height="22" rx="1" fill="currentColor" />
+        <rect x="5.5" y="12" width="13" height="8.5" fill="white" opacity="0.9" />
+        <path d="M5.5 15h13M5.5 18h13M9.8 12v8.5M14.2 12v8.5" stroke="currentColor" strokeWidth="0.6" opacity="0.6" />
+      </svg>
+    );
+  }
   const box = shapeBox(shape, { x: 2, y: 2, w: 20, h: 20 });
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>

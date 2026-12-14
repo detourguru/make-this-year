@@ -1,7 +1,7 @@
 import { isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } from "./calendar";
 import { framePath } from "./frames";
 import { drawPaper, inkLine, rng } from "./handdrawn";
-import { computeLayout, frameOf, photoPlacement } from "./layout";
+import { calendarWash, computeLayout, frameOf, photoPlacement } from "./layout";
 import { KOREAN_FALLBACK_FONT, NOTES_FONT, THEMES } from "./presets";
 import type { CalendarDoc, Holiday, Rect } from "./types";
 
@@ -15,6 +15,9 @@ export interface RenderOptions {
 }
 
 type Ctx = CanvasRenderingContext2D;
+
+/** '페이지 전체' 사진 위 달력 판의 불투명도 */
+export const WASH_ALPHA = 0.85;
 
 export function pageSizePx(doc: CalendarDoc, pxPerMm: number) {
   const b = doc.paper.bleedMm;
@@ -118,6 +121,17 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  const wash = calendarWash(doc, pageIndex);
+  if (wash) {
+    ctx.save();
+    ctx.globalAlpha = WASH_ALPHA;
+    ctx.fillStyle = c.background;
+    ctx.beginPath();
+    ctx.roundRect(wash.x, wash.y, wash.w, wash.h, theme.grid === "clean" ? Math.min(wash.w, wash.h) * 0.04 : 0);
+    ctx.fill();
+    ctx.restore();
   }
 
   if (pageIndex === 0) drawCover(ctx, doc, layout.title!);

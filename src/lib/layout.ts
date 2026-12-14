@@ -66,6 +66,34 @@ export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
   };
 }
 
+/** 재단 여백까지 포함한 페이지 전체 */
+export function fullPage(doc: CalendarDoc): Rect {
+  const b = doc.paper.bleedMm;
+  return { x: -b, y: -b, w: doc.paper.widthMm + 2 * b, h: doc.paper.heightMm + 2 * b };
+}
+
+/** 사진 프레임이 놓이는 영역. '페이지 전체' 프레임이면 레이아웃과 상관없이 페이지 전체. */
+export function photoArea(doc: CalendarDoc, pageIndex: number): Rect {
+  return frameOf(doc, pageIndex) === "page" ? fullPage(doc) : computeLayout(doc, pageIndex).photo;
+}
+
+/**
+ * '페이지 전체' 사진 위에서 달력 글자가 읽히도록 깔 반투명 판.
+ * 달력 영역(머리+격자, 표지는 제목)만 덮는다. 전면 사진 레이아웃은 이미 판(panel)이 있어서 null.
+ */
+export function calendarWash(doc: CalendarDoc, pageIndex: number): Rect | null {
+  if (frameOf(doc, pageIndex) !== "page") return null;
+  const l = computeLayout(doc, pageIndex);
+  if (l.panel) return null;
+  const parts = (pageIndex === 0 ? [l.title] : [l.header, l.grid]).filter((r): r is Rect => !!r);
+  const pad = Math.min(doc.paper.widthMm, doc.paper.heightMm) * 0.025;
+  const x0 = Math.max(0, Math.min(...parts.map((r) => r.x)) - pad);
+  const y0 = Math.max(0, Math.min(...parts.map((r) => r.y)) - pad);
+  const x1 = Math.min(doc.paper.widthMm, Math.max(...parts.map((r) => r.x + r.w)) + pad);
+  const y1 = Math.min(doc.paper.heightMm, Math.max(...parts.map((r) => r.y + r.h)) + pad);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function frameOf(doc: CalendarDoc, pageIndex: number): FrameShape {
   return doc.photos[pageIndex]?.frame ?? doc.frame;
 }
@@ -73,7 +101,7 @@ export function frameOf(doc: CalendarDoc, pageIndex: number): FrameShape {
 /** 사진이 실제로 그려지는 위치(mm) */
 export function photoPlacement(doc: CalendarDoc, pageIndex: number, imgW: number, imgH: number) {
   const slot = doc.photos[pageIndex];
-  const box = shapeBox(frameOf(doc, pageIndex), computeLayout(doc, pageIndex).photo);
+  const box = shapeBox(frameOf(doc, pageIndex), photoArea(doc, pageIndex));
   const cover = Math.max(box.w / imgW, box.h / imgH);
   const s = cover * slot.scale;
   const w = imgW * s;

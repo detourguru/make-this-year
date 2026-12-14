@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { framePath, OVAL_RATIO, shapeBox } from "../frames";
 import { rng } from "../handdrawn";
-import { computeLayout, dpiLevel, effectiveDpi, photoPlacement } from "../layout";
+import { calendarWash, computeLayout, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
 import { applyTheme, defaultDoc, FRAMES, LAYOUTS, THEMES } from "../presets";
 import type { CalendarDoc, FrameShape, Rect } from "../types";
 
@@ -130,5 +130,77 @@ describe("rng", () => {
     expect(Array.from({ length: 50 }, b)).toEqual(seqA);
     expect(seqA.every((v) => v >= 0 && v < 1)).toBe(true);
     expect(Array.from({ length: 50 }, rng(43))).not.toEqual(seqA);
+  });
+});
+
+describe("'페이지 전체' 프레임", () => {
+  const docWith = (layout: CalendarDoc["layout"], frame: FrameShape = "page", bleed = 3): CalendarDoc => ({
+    ...defaultDoc(),
+    layout,
+    frame,
+    paper: { presetId: "a4", widthMm: 210, heightMm: 297, bleedMm: bleed },
+  });
+  const page = { x: -3, y: -3, w: 216, h: 303 };
+
+  it("프레임 목록에 있다", () => {
+    expect(FRAMES.find((f) => f.id === "page")?.label).toBe("페이지 전체");
+  });
+
+  it("어떤 레이아웃이든 사진 영역이 재단 여백까지 포함한 페이지 전체", () => {
+    for (const l of LAYOUTS) {
+      for (let i = 0; i <= 12; i++) expect(photoArea(docWith(l.id), i)).toEqual(page);
+    }
+  });
+
+  it("다른 프레임은 레이아웃의 사진 영역을 그대로 쓴다", () => {
+    const doc = docWith("photo-top", "rect");
+    expect(photoArea(doc, 1)).toEqual(computeLayout(doc, 1).photo);
+  });
+
+  it("페이지별로만 켤 수도 있다", () => {
+    const doc = docWith("photo-top", "rect");
+    doc.photos[5] = { ...doc.photos[5], frame: "page" };
+    expect(photoArea(doc, 5)).toEqual(page);
+    expect(photoArea(doc, 4)).toEqual(computeLayout(doc, 4).photo);
+  });
+
+  it("사진이 페이지를 꽉 채우고, 넓게 인쇄되니 DPI가 낮아진다", () => {
+    const withImage = (frame: FrameShape) => {
+      const doc = docWith("photo-top", frame);
+      doc.images = { img: { id: "img", name: "a.jpg", width: 4000, height: 6000 } };
+      doc.photos[1] = { ...doc.photos[1], imageId: "img" };
+      return doc;
+    };
+    const { rect } = photoPlacement(withImage("page"), 1, 4000, 6000);
+    expect(rect.w).toBeGreaterThanOrEqual(page.w - 1e-9);
+    expect(rect.h).toBeGreaterThanOrEqual(page.h - 1e-9);
+    expect(effectiveDpi(withImage("page"), 1)!).toBeLessThan(effectiveDpi(withImage("rect"), 1)!);
+  });
+
+  it("달력 판(wash)은 '페이지 전체'일 때만", () => {
+    expect(calendarWash(docWith("photo-top", "rect"), 1)).toBeNull();
+    expect(calendarWash(docWith("photo-top", "circle"), 1)).toBeNull();
+  });
+
+  it("전면 사진 레이아웃은 이미 판이 있어서 따로 깔지 않는다", () => {
+    expect(calendarWash(docWith("full-bleed"), 1)).toBeNull();
+  });
+
+  it("판은 월 제목과 격자를 덮고 재단선 안에 있다", () => {
+    for (const layout of ["photo-top", "split"] as const) {
+      const doc = docWith(layout);
+      const wash = calendarWash(doc, 1)!;
+      const l = computeLayout(doc, 1);
+      expect(inside(l.header!, wash)).toBe(true);
+      expect(inside(l.grid!, wash)).toBe(true);
+      expect(inside(wash, { x: 0, y: 0, w: 210, h: 297 })).toBe(true);
+    }
+  });
+
+  it("표지에서는 제목 영역만 덮는다", () => {
+    const doc = docWith("photo-top");
+    const wash = calendarWash(doc, 0)!;
+    expect(inside(computeLayout(doc, 0).title!, wash)).toBe(true);
+    expect(wash.h).toBeLessThan(297 / 2);
   });
 });

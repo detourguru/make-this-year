@@ -7,7 +7,9 @@ export type FrameShape =
   | "heart"
   | "star"
   | "hexagon"
-  | "arch";
+  | "arch"
+  /** 사진이 페이지 전체(재단 여백 포함)를 덮고 달력이 그 위에 올라간다 */
+  | "page";
 
 export type LayoutId = "photo-top" | "split" | "full-bleed";
 export type MonthLabelStyle = "ko" | "en" | "num";
