@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { framePath, OVAL_RATIO, shapeBox } from "../frames";
 import { rng } from "../handdrawn";
-import { calendarBackdrop, computeLayout, dateCellsArea, handdrawnGridGeometry, usesPageFrame, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
+import { calendarBackdrop, cleanGridGeometry, computeLayout, dateCellsArea, handdrawnGridGeometry, usesPageFrame, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
 import { applyTheme, defaultDoc, FRAMES, THEMES } from "../presets";
 import type { CalendarDoc, FrameShape, Rect } from "../types";
 
@@ -273,5 +273,27 @@ describe("화면 배경은 바깥 여백이 좁다", () => {
   it("인쇄용 여백은 그대로 (A4 짧은 변의 7%)", async () => {
     const { pageMargin } = await import("../layout");
     expect(pageMargin(defaultDoc())).toBeCloseTo(210 * 0.07);
+  });
+});
+
+describe("가로 페이지는 달력 칸을 키운다", () => {
+  it("가로면 사진 비율이 작아지고 날짜 칸이 높아진다", async () => {
+    const { photoRatio, PHOTO_RATIO } = await import("../layout");
+    const portrait = defaultDoc();
+    const landscape: CalendarDoc = { ...portrait, paper: { ...portrait.paper, widthMm: 297, heightMm: 210 } };
+    expect(photoRatio(portrait)).toBe(PHOTO_RATIO.portrait);
+    expect(photoRatio(landscape)).toBe(PHOTO_RATIO.landscape);
+
+    const g = computeLayout(landscape, 1).grid!;
+    // 6주짜리 달 칸 높이가 A4 가로에서 12mm 이상 (예전 비율이면 약 8.6mm)
+    const { cellH } = cleanGridGeometry(g, 6);
+    expect(cellH).toBeGreaterThan(12);
+    // 그래도 레이아웃은 페이지 안에 다 들어간다
+    expect(g.y + g.h).toBeLessThanOrEqual(210 + 1e-9);
+  });
+
+  it("세로 페이지는 그대로", () => {
+    const p = computeLayout(defaultDoc(), 1).photo;
+    expect(p.h).toBeCloseTo(297 * 0.55 - 210 * 0.07);
   });
 });

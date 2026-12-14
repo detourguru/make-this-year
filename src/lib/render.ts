@@ -230,7 +230,7 @@ function showLunar(doc: CalendarDoc, month: number, day: number) {
   return doc.lunar === "all" || [1, 15].includes(toLunar(doc.year, month, day).day);
 }
 
-function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holidays: Map<string, Holiday[]>) {
+export function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holidays: Map<string, Holiday[]>) {
   const { body: bf } = doc.fonts;
   const c = doc.colors;
   const weeks = monthWeeks(doc.year, month, doc.weekStart);
@@ -238,13 +238,20 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
   const { headH, cellW, cellH } = cleanGridGeometry(r, weeks.length);
   const pad = cellW * 0.1;
   const numSize = Math.min(cellH * 0.34, cellW * 0.36);
+  // 세로선이 없는 격자라 요일과 날짜가 같은 세로축에 있어야 반듯해 보인다.
+  // 요일은 칸 가운데, 날짜는 두 자리("00") 폭을 칸 가운데에 두고 그 안에서 오른쪽 정렬
+  // → 두 자리 날짜는 요일 바로 아래, 한 자리 날짜는 일의 자리끼리 맞는다.
+  const cx = (i: number) => r.x + i * cellW + cellW / 2;
+  ctx.font = font(400, numSize, bf);
+  const numHalf = ctx.measureText("00").width / 2;
+  const rx = (i: number) => cx(i) + numHalf;
 
   ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.font = font(700, headH * 0.42, bf);
+  ctx.textAlign = "center";
+  ctx.font = font(700, cleanHeaderSize(headH, numSize), bf);
   headers.forEach(([label, dow], i) => {
     ctx.fillStyle = dayColor(doc, dow, false);
-    ctx.fillText(label, r.x + i * cellW + pad, r.y + headH / 2);
+    ctx.fillText(label, cx(i), r.y + headH / 2);
   });
 
   ctx.strokeStyle = c.line;
@@ -272,27 +279,41 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
         ctx.fill();
       }
 
+      ctx.textAlign = "right";
       ctx.textBaseline = "top";
       ctx.fillStyle = st.number;
       ctx.font = font(400, numSize, bf);
-      ctx.fillText(String(day), x + pad, y + cellH * 0.12);
+      ctx.fillText(String(day), rx(di), y + cellH * 0.12);
 
       if (doc.showHolidayNames && hs.length) {
         ctx.fillStyle = st.name;
         const size = subTextSizes(numSize, "clean").name;
         ctx.font = font(400, size, bf);
-        wrapLines(ctx, holidayNames(hs), cellW - pad * 1.5, 2).forEach((l, i) =>
-          ctx.fillText(l, x + pad, y + cellH * 0.12 + numSize * 1.12 + i * size * LINE_HEIGHT),
+        ctx.textAlign = "center";
+        wrapLines(ctx, holidayNames(hs), cellW - pad * 2, 2).forEach((l, i) =>
+          ctx.fillText(l, cx(di), y + cellH * 0.12 + numSize * 1.12 + i * size * LINE_HEIGHT),
         );
       }
       if (showLunar(doc, month, day)) {
         ctx.textBaseline = "bottom";
+        ctx.textAlign = "center";
         ctx.fillStyle = c.muted;
         ctx.font = font(400, subTextSizes(numSize, "clean").lunar, bf);
-        ctx.fillText(lunarText(doc.year, month, day), x + pad, y + cellH * 0.94);
+        ctx.fillText(lunarText(doc.year, month, day), cx(di), y + cellH * 0.94);
       }
     });
   });
+  ctx.textAlign = "left";
+}
+
+/** 깔끔 테마 요일 글자 크기: 머리 높이 안에서, 날짜 숫자의 80%로 맞춘다(가로·좁은 페이지에서도 요일이 작아지지 않게) */
+export function cleanHeaderSize(headH: number, numSize: number): number {
+  return Math.min(headH * 0.62, numSize * 0.8);
+}
+
+/** 손그림 테마 요일 글자 크기: 머리 높이 안에서, 칸 폭을 넘지 않게(영문 세 글자 기준) */
+export function handdrawnHeaderSize(headH: number, cellW: number): number {
+  return Math.min(headH * 0.58, cellW * 0.3);
 }
 
 function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holidays: Map<string, Holiday[]>) {
@@ -310,7 +331,7 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
   // 요일: 굵은 손글씨, 기준선과 각도가 아주 조금씩 다르다
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = font(700, headH * 0.5, bf);
+  ctx.font = font(700, handdrawnHeaderSize(headH, cellW), bf);
   headers.forEach(([label, dow], i) => {
     ctx.save();
     ctx.translate(g.x + (i + 0.5) * cellW, r.y + headH * (0.5 + (rand() - 0.5) * 0.08));

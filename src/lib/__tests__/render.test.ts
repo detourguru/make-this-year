@@ -42,9 +42,9 @@ describe("dateStyle", () => {
 describe("handdrawnGridGeometry", () => {
   const r = { x: 10, y: 100, w: 190, h: 120 };
 
-  it("요일 머리 8%, 나머지는 전부 격자 (달력 아래 연도 자리 없음)", () => {
+  it("요일 머리 10%, 나머지는 전부 격자 (달력 아래 연도 자리 없음)", () => {
     const g = handdrawnGridGeometry(r, 5);
-    expect(g.headH).toBeCloseTo(9.6);
+    expect(g.headH).toBeCloseTo(12);
     expect(g.grid.y + g.grid.h).toBeCloseTo(r.y + r.h);
     expect(g.grid.w).toBe(r.w);
   });
@@ -174,5 +174,108 @@ describe("빈 칸 NOTES 라벨 기능 제거", () => {
     for (const theme of ["clean", "vintage", "handwriting"] as const) {
       expect(docFonts({ ...defaultDoc(), theme })).not.toContain("Archivo Black");
     }
+  });
+});
+
+describe("깔끔 테마 격자 정렬", () => {
+  const recorder = () => {
+    const calls: { text: string; x: number; align: string }[] = [];
+    const ctx = {
+      font: "",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      globalAlpha: 1,
+      textAlign: "left",
+      textBaseline: "alphabetic",
+      measureText: (t: string) => ({ width: [...t].length * 1 }),
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      fill() {},
+      roundRect() {},
+      fillText(this: { textAlign: string }, text: string, x: number) {
+        calls.push({ text, x, align: this.textAlign });
+      },
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  };
+  // 좁은 휴대폰 배경 비율의 격자
+  const r = { x: 4, y: 0, w: 70, h: 60 };
+  const cellW = r.w / 7;
+
+  const draw = async () => {
+    const { drawCleanGrid } = await import("../render");
+    const { ctx, calls } = recorder();
+    // 2027년 5월: 5일 어린이날(이름 표시), 일요일 시작
+    const d = { ...defaultDoc(), theme: "clean" as const, year: 2027, weekStart: 0 as const, showHolidayNames: true };
+    drawCleanGrid(ctx, d, 5, r, new Map([["2027-05-05", [h({ date: "2027-05-05", name: "어린이날", isOff: true })]]]));
+    return calls;
+  };
+
+  it("요일 머리는 칸 가운데", async () => {
+    const calls = await draw();
+    const heads = calls.filter((c) => ["일", "월", "화", "수", "목", "금", "토"].includes(c.text));
+    expect(heads).toHaveLength(7);
+    heads.forEach((c, i) => {
+      expect(c.align).toBe("center");
+      expect(c.x).toBeCloseTo(r.x + i * cellW + cellW / 2);
+    });
+  });
+
+  it("날짜는 요일과 같은 세로축: 두 자리 폭을 칸 가운데 두고 오른쪽 정렬", async () => {
+    const calls = await draw();
+    const dates = calls.filter((c) => /^\d+$/.test(c.text));
+    expect(dates.length).toBe(31);
+    expect(dates.every((c) => c.align === "right")).toBe(true);
+    // 가짜 measureText는 글자당 1 → "00" 폭 2, 반폭 1
+    const center = (col: number) => r.x + col * cellW + cellW / 2;
+    const at = (d: string) => dates.find((c) => c.text === d)!.x;
+    expect(at("1")).toBeCloseTo(center(6) + 1); // 2027-05-01 토요일
+    expect(at("8")).toBeCloseTo(at("1")); // 같은 열은 같은 x (한 자리·두 자리 일의 자리 맞춤)
+    expect(at("15")).toBeCloseTo(at("1"));
+    expect(at("12")).toBeCloseTo(center(3) + 1);
+    // 마지막 열도 오른쪽이 비지 않게 칸 가운데 근처
+    expect(r.x + r.w - at("1")).toBeCloseTo(cellW / 2 - 1);
+  });
+
+  it("기념일 이름은 요일과 같은 가운데 축", async () => {
+    const calls = await draw();
+    const name = calls.find((c) => c.text.startsWith("어린이"))!;
+    expect(name.align).toBe("center");
+    expect(name.x).toBeCloseTo(r.x + 3 * cellW + cellW / 2); // 5일은 수요일
+  });
+
+  it("요일 글자는 날짜 숫자에 비례 (좁은 페이지에서도 너무 작아지지 않게)", async () => {
+    const { cleanHeaderSize } = await import("../render");
+    expect(cleanHeaderSize(100, 10)).toBeCloseTo(8);
+    expect(cleanHeaderSize(5, 10)).toBeCloseTo(3.1);
+  });
+});
+
+describe("요일 머리 글자 크기", () => {
+  it("A4 세로·가로 모두 요일 글자가 날짜 숫자의 70% 이상 (깔끔)", async () => {
+    const { cleanHeaderSize } = await import("../render");
+    const { computeLayout, cleanGridGeometry } = await import("../layout");
+    for (const [w, hh] of [[210, 297], [297, 210]]) {
+      const d = { ...defaultDoc(), paper: { ...defaultDoc().paper, widthMm: w, heightMm: hh } };
+      const g = computeLayout(d, 1).grid!;
+      const { headH, cellW, cellH } = cleanGridGeometry(g, 6);
+      const num = Math.min(cellH * 0.34, cellW * 0.36);
+      expect(cleanHeaderSize(headH, num) / num, `${w}x${hh}`).toBeGreaterThanOrEqual(0.7);
+    }
+  });
+
+  it("손그림 테마 요일은 머리 높이와 칸 폭 안에서 커진다", async () => {
+    const { handdrawnHeaderSize } = await import("../render");
+    const { computeLayout } = await import("../layout");
+    for (const [w, hh] of [[210, 297], [297, 210]]) {
+      const d = { ...defaultDoc(), paper: { ...defaultDoc().paper, widthMm: w, heightMm: hh } };
+      const g = computeLayout(d, 1).grid!;
+      const { headH, cellW } = handdrawnGridGeometry(g, 6);
+      expect(handdrawnHeaderSize(headH, cellW), `${w}x${hh}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(handdrawnHeaderSize(100, 10)).toBeCloseTo(3); // 좁은 칸이면 칸 폭이 한계
   });
 });

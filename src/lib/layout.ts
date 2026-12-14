@@ -19,6 +19,16 @@ export function pageMargin(doc: CalendarDoc): number {
   return Math.min(W, H) * (pixels ? MARGIN_RATIO.screen : MARGIN_RATIO.print);
 }
 
+/**
+ * 월 페이지에서 사진이 차지하는 높이 비율. 가로 페이지는 높이가 낮아 55%를 그대로 쓰면
+ * 날짜 칸이 납작해지고 글씨가 너무 작아져서(A4 가로 기준 숫자 약 3mm) 달력에 높이를 더 준다.
+ */
+export const PHOTO_RATIO = { portrait: 0.55, landscape: 0.4 } as const;
+
+export function photoRatio(doc: CalendarDoc): number {
+  return doc.paper.widthMm > doc.paper.heightMm ? PHOTO_RATIO.landscape : PHOTO_RATIO.portrait;
+}
+
 /** 사진 위 · 달력 아래 레이아웃. 모든 좌표는 mm, 재단선 왼쪽 위가 원점 */
 export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
   const W = doc.paper.widthMm;
@@ -33,7 +43,7 @@ export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
     };
   }
 
-  const photoH = H * 0.55 - m;
+  const photoH = H * photoRatio(doc) - m;
   const headerY = m + photoH + m * 0.5;
   const headerH = H * 0.075;
   return {
@@ -55,11 +65,11 @@ export function photoArea(doc: CalendarDoc, pageIndex: number): Rect {
 }
 
 /**
- * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 8% · 나머지는 날짜 칸.
+ * 손그림 격자(빈티지 저널, 손글씨 테마): 요일 머리 10% · 나머지는 날짜 칸.
  * 주 수(4~6)가 달라도 전체 높이는 같고 행 높이만 바뀐다.
  */
 export function handdrawnGridGeometry(r: Rect, rows: number) {
-  const headH = r.h * 0.08;
+  const headH = r.h * 0.1;
   const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
   return { headH, grid, cellW: grid.w / 7, cellH: grid.h / rows };
 }
@@ -67,7 +77,7 @@ export function handdrawnGridGeometry(r: Rect, rows: number) {
 /** 깔끔 테마 격자: 요일 머리 높이는 칸 폭에 맞춰 제한 */
 export function cleanGridGeometry(r: Rect, rows: number) {
   const cellW = r.w / 7;
-  const headH = Math.min(r.h * 0.09, cellW * 0.45);
+  const headH = Math.min(r.h * 0.12, cellW * 0.45);
   const grid: Rect = { x: r.x, y: r.y + headH, w: r.w, h: r.h - headH };
   return { headH, grid, cellW, cellH: grid.h / rows };
 }
