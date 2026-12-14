@@ -142,3 +142,19 @@ describe("날짜 칸도 투명하게 토글", () => {
     expect(useDoc.getState().doc.transparentCells).toBe(true);
   });
 });
+
+describe("사이드바에서 없앤 기능", () => {
+  beforeEach(() => useDoc.setState({ doc: { ...defaultDoc(), theme: "vintage" }, page: 1 }));
+
+  it("레이아웃 선택이 없다", () => {
+    render(<Sidebar />);
+    expect(screen.queryByText("레이아웃")).toBeNull();
+    expect(screen.queryByText("좌우 분할")).toBeNull();
+    expect(screen.queryByText("전면 사진")).toBeNull();
+  });
+
+  it("손그림 테마에서도 NOTES 라벨 토글이 없다", () => {
+    render(<Sidebar />);
+    expect(screen.queryByText(/NOTES/)).toBeNull();
+  });
+});

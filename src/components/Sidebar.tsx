@@ -1,7 +1,7 @@
 "use client";
 
 import { usesPageFrame } from "@/lib/layout";
-import { applyTheme, FONTS, FRAMES, LAYOUTS, PAPER_PRESETS, THEMES } from "@/lib/presets";
+import { applyTheme, FONTS, FRAMES, PAPER_PRESETS, THEMES } from "@/lib/presets";
 import { useAssets, useDoc } from "@/lib/store";
 import type { CalendarDoc, ThemeId } from "@/lib/types";
 import { CustomHolidaySection } from "./CustomHolidays";
@@ -144,7 +144,6 @@ function DesignSection() {
   const update = useDoc((s) => s.update);
   const updateColors = useDoc((s) => s.updateColors);
 
-  const handdrawn = THEMES[doc.theme].grid === "handdrawn";
 
   return (
     <Section title="디자인">
@@ -183,23 +182,6 @@ function DesignSection() {
               </button>
             );
           })}
-        </div>
-      </Field>
-      {handdrawn && <Toggle label="빈 칸에 NOTES 라벨" checked={doc.showNotes} onChange={(showNotes) => update({ showNotes })} />}
-      <Field label="레이아웃">
-        <div className="flex flex-col gap-1">
-          {LAYOUTS.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => update({ layout: l.id })}
-              className={`rounded-lg border px-3 py-2 text-left text-[13px] transition ${
-                doc.layout === l.id ? "border-stone-900 bg-stone-50 font-medium" : "border-stone-200 text-stone-600 hover:border-stone-400"
-              }`}
-            >
-              {l.label}
-            </button>
-          ))}
         </div>
       </Field>
       <Field label="기본 프레임" hint="페이지마다 따로 바꿀 수도 있어요.">

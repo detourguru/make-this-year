@@ -1,4 +1,4 @@
-import type { CalendarDoc, ThemeId, FrameShape, LayoutId, PhotoSlot } from "./types";
+import type { CalendarDoc, ThemeId, FrameShape, PhotoSlot } from "./types";
 
 export const PAPER_PRESETS = [
   { id: "a3", label: "A3", w: 297, h: 420 },
@@ -8,12 +8,6 @@ export const PAPER_PRESETS = [
   { id: "desk", label: "탁상용", w: 210, h: 150 },
   { id: "custom", label: "직접 입력", w: 0, h: 0 },
 ] as const;
-
-export const LAYOUTS: { id: LayoutId; label: string }[] = [
-  { id: "photo-top", label: "사진 위 · 달력 아래" },
-  { id: "split", label: "좌우 분할" },
-  { id: "full-bleed", label: "전면 사진" },
-];
 
 export const FRAMES: { id: FrameShape; label: string }[] = [
   { id: "rect", label: "사각형" },
@@ -57,9 +51,8 @@ export const MONTH_NAMES_EN = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** 영문 전용 폰트에서 한글이 나올 때 쓰는 폰트, NOTES 라벨 폰트 */
+/** 영문 전용 폰트에서 한글이 나올 때 쓰는 폰트 */
 export const KOREAN_FALLBACK_FONT = "Gowun Dodum";
-export const NOTES_FONT = "Archivo Black";
 
 export interface Theme {
   label: string;
@@ -146,10 +139,8 @@ export function defaultDoc(): CalendarDoc {
     monthLabel: "ko",
     lunar: "off",
     showHolidayNames: true,
-    layout: "photo-top",
     frame: "rect",
     theme: "vintage",
-    showNotes: true,
     transparentCells: false,
     fonts: { ...THEMES.vintage.fonts },
     colors: { ...THEMES.vintage.colors },

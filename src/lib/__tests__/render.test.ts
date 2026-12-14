@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultDoc, THEMES } from "../presets";
 import { handdrawnGridGeometry } from "../layout";
-import { dateStyle, drawHeader, isDrawable, subTextSizes, wrapLines } from "../render";
+import { dateStyle, docFonts, drawHeader, isDrawable, subTextSizes, wrapLines } from "../render";
 import type { Holiday } from "../types";
 
 const doc = defaultDoc();
@@ -162,5 +162,17 @@ describe("drawHeader (월 제목)", () => {
     const { ctx, texts } = recorder();
     drawHeader(ctx, defaultDoc(), 3, r);
     expect(texts[0].x).toBe(r.x);
+  });
+});
+
+describe("빈 칸 NOTES 라벨 기능 제거", () => {
+  it("문서에 NOTES 옵션이 없다", () => {
+    expect("showNotes" in defaultDoc()).toBe(false);
+  });
+
+  it("NOTES 라벨 전용 폰트를 더 불러오지 않는다", () => {
+    for (const theme of ["clean", "vintage", "handwriting"] as const) {
+      expect(docFonts({ ...defaultDoc(), theme })).not.toContain("Archivo Black");
+    }
   });
 });

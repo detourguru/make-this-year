@@ -5,26 +5,19 @@ import type { CalendarDoc, FrameShape, Rect } from "./types";
 export interface PageLayout {
   /** 사진 프레임이 들어갈 영역 */
   photo: Rect;
-  /** 전면 사진 레이아웃에서 달력 뒤에 깔리는 패널 */
-  panel?: Rect;
   header?: Rect;
   grid?: Rect;
   /** 표지 제목 영역 */
   title?: Rect;
 }
 
-/** 모든 좌표는 mm, 재단선 왼쪽 위가 원점 */
+/** 사진 위 · 달력 아래 레이아웃. 모든 좌표는 mm, 재단선 왼쪽 위가 원점 */
 export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
   const W = doc.paper.widthMm;
   const H = doc.paper.heightMm;
-  const b = doc.paper.bleedMm;
   const m = Math.min(W, H) * 0.07;
-  const full: Rect = { x: -b, y: -b, w: W + 2 * b, h: H + 2 * b };
 
   if (pageIndex === 0) {
-    if (doc.layout === "full-bleed") {
-      return { photo: full, title: { x: m, y: H * 0.78, w: W - 2 * m, h: H * 0.22 - m } };
-    }
     const titleH = H * 0.16;
     return {
       photo: { x: m, y: m, w: W - 2 * m, h: H - 2 * m - titleH },
@@ -32,31 +25,6 @@ export function computeLayout(doc: CalendarDoc, pageIndex: number): PageLayout {
     };
   }
 
-  if (doc.layout === "split") {
-    const half = W / 2;
-    const content = { x: half + m * 0.5, y: m, w: half - m * 1.5, h: H - 2 * m };
-    const headerH = content.h * 0.16;
-    return {
-      photo: { x: m, y: m, w: half - m * 1.5, h: H - 2 * m },
-      header: { ...content, h: headerH },
-      grid: { ...content, y: content.y + headerH, h: content.h - headerH },
-    };
-  }
-
-  if (doc.layout === "full-bleed") {
-    const panel = { x: m * 0.7, y: H * 0.5, w: W - m * 1.4, h: H * 0.5 - m * 0.7 };
-    const pad = Math.min(panel.w, panel.h) * 0.06;
-    const inner = { x: panel.x + pad, y: panel.y + pad, w: panel.w - 2 * pad, h: panel.h - 2 * pad };
-    const headerH = inner.h * 0.18;
-    return {
-      photo: full,
-      panel,
-      header: { ...inner, h: headerH },
-      grid: { ...inner, y: inner.y + headerH, h: inner.h - headerH },
-    };
-  }
-
-  // photo-top
   const photoH = H * 0.55 - m;
   const headerY = m + photoH + m * 0.5;
   const headerH = H * 0.075;
@@ -103,25 +71,13 @@ export function dateCellsArea(doc: CalendarDoc, pageIndex: number): Rect | null 
   return (THEMES[doc.theme].grid === "handdrawn" ? handdrawnGridGeometry(g, 1) : cleanGridGeometry(g, 1)).grid;
 }
 
-export interface Backdrop {
-  rect: Rect;
-  /** panel: 전면 사진 레이아웃의 판 / cells: '페이지 전체' 사진 위 날짜 칸만 가리는 판 */
-  kind: "panel" | "cells";
-}
-
 /**
- * 달력 뒤에 까는 불투명 판.
- * '페이지 전체' 프레임이면 날짜 칸만 가리고 나머지(월 제목, 요일, 여백)는 투명하게 사진이 보인다.
- * transparentCells를 켜면 날짜 칸도 가리지 않는다.
+ * 달력 뒤에 까는 불투명 판: '페이지 전체' 프레임일 때 날짜 칸만 가린다.
+ * 나머지(월 제목, 요일, 여백, 표지)는 투명하게 사진이 보이고, transparentCells를 켜면 날짜 칸도 가리지 않는다.
  */
-export function calendarBackdrop(doc: CalendarDoc, pageIndex: number): Backdrop | null {
-  if (frameOf(doc, pageIndex) === "page") {
-    if (doc.transparentCells) return null;
-    const cells = dateCellsArea(doc, pageIndex);
-    return cells ? { rect: cells, kind: "cells" } : null;
-  }
-  const panel = computeLayout(doc, pageIndex).panel;
-  return panel ? { rect: panel, kind: "panel" } : null;
+export function calendarBackdrop(doc: CalendarDoc, pageIndex: number): Rect | null {
+  if (frameOf(doc, pageIndex) !== "page" || doc.transparentCells) return null;
+  return dateCellsArea(doc, pageIndex);
 }
 
 /** 한 페이지라도 '페이지 전체' 프레임을 쓰는지 */

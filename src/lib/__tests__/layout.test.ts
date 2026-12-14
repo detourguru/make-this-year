@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { framePath, OVAL_RATIO, shapeBox } from "../frames";
 import { rng } from "../handdrawn";
 import { calendarBackdrop, computeLayout, dateCellsArea, handdrawnGridGeometry, usesPageFrame, dpiLevel, effectiveDpi, photoArea, photoPlacement } from "../layout";
-import { applyTheme, defaultDoc, FRAMES, LAYOUTS, THEMES } from "../presets";
+import { applyTheme, defaultDoc, FRAMES, THEMES } from "../presets";
 import type { CalendarDoc, FrameShape, Rect } from "../types";
 
 const inside = (inner: Rect, outer: Rect) =>
@@ -50,20 +50,39 @@ describe("shapeBox", () => {
   });
 });
 
-describe("computeLayout", () => {
-  it("모든 레이아웃에서 사진·달력 영역이 페이지 안에 있다", () => {
-    for (const l of LAYOUTS) {
-      for (const [w, h] of [[210, 297], [297, 210], [100, 148]]) {
-        const doc: CalendarDoc = { ...defaultDoc(), layout: l.id, paper: { presetId: "custom", widthMm: w, heightMm: h, bleedMm: 3 } };
-        const page = { x: -3, y: -3, w: w + 6, h: h + 6 };
-        for (let i = 0; i <= 12; i++) {
-          const r = computeLayout(doc, i);
-          for (const rect of [r.photo, r.header, r.grid, r.title, r.panel]) {
-            if (rect) expect(inside(rect, page), `${l.id} ${w}x${h} page ${i}`).toBe(true);
-          }
+describe("computeLayout (사진 위 · 달력 아래)", () => {
+  const sizes = [[210, 297], [297, 210], [100, 148]];
+  const docOf = (w: number, h: number): CalendarDoc => ({ ...defaultDoc(), paper: { presetId: "custom", widthMm: w, heightMm: h, bleedMm: 3 } });
+
+  it("사진·달력 영역이 재단선 안에 있다", () => {
+    for (const [w, h] of sizes) {
+      const doc = docOf(w, h);
+      const trim = { x: 0, y: 0, w, h };
+      for (let i = 0; i <= 12; i++) {
+        const r = computeLayout(doc, i);
+        for (const rect of [r.photo, r.header, r.grid, r.title]) {
+          if (rect) expect(inside(rect, trim), `${w}x${h} page ${i}`).toBe(true);
         }
       }
     }
+  });
+
+  it("월 페이지: 사진이 위, 월 제목 · 격자가 차례로 아래에 겹치지 않게", () => {
+    for (const [w, h] of sizes) {
+      const { photo, header, grid } = computeLayout(docOf(w, h), 1);
+      expect(photo.y + photo.h).toBeLessThanOrEqual(header!.y);
+      expect(header!.y + header!.h).toBeLessThanOrEqual(grid!.y + 1e-9);
+    }
+  });
+
+  it("표지: 사진 아래에 제목", () => {
+    const { photo, title, grid } = computeLayout(docOf(210, 297), 0);
+    expect(photo.y + photo.h).toBeLessThanOrEqual(title!.y + 1e-9);
+    expect(grid).toBeUndefined();
+  });
+
+  it("레이아웃 선택 기능이 없다 (사진 위 · 달력 아래 하나뿐)", () => {
+    expect("layout" in defaultDoc()).toBe(false);
   });
 });
 
@@ -134,9 +153,8 @@ describe("rng", () => {
 });
 
 describe("'페이지 전체' 프레임", () => {
-  const docWith = (layout: CalendarDoc["layout"], frame: FrameShape = "page", bleed = 3): CalendarDoc => ({
+  const docWith = (frame: FrameShape = "page", bleed = 3): CalendarDoc => ({
     ...defaultDoc(),
-    layout,
     frame,
     paper: { presetId: "a4", widthMm: 210, heightMm: 297, bleedMm: bleed },
   });
@@ -146,19 +164,17 @@ describe("'페이지 전체' 프레임", () => {
     expect(FRAMES.find((f) => f.id === "page")?.label).toBe("페이지 전체");
   });
 
-  it("어떤 레이아웃이든 사진 영역이 재단 여백까지 포함한 페이지 전체", () => {
-    for (const l of LAYOUTS) {
-      for (let i = 0; i <= 12; i++) expect(photoArea(docWith(l.id), i)).toEqual(page);
-    }
+  it("모든 페이지에서 사진 영역이 재단 여백까지 포함한 페이지 전체", () => {
+    for (let i = 0; i <= 12; i++) expect(photoArea(docWith(), i)).toEqual(page);
   });
 
   it("다른 프레임은 레이아웃의 사진 영역을 그대로 쓴다", () => {
-    const doc = docWith("photo-top", "rect");
+    const doc = docWith("rect");
     expect(photoArea(doc, 1)).toEqual(computeLayout(doc, 1).photo);
   });
 
   it("페이지별로만 켤 수도 있다", () => {
-    const doc = docWith("photo-top", "rect");
+    const doc = docWith("rect");
     doc.photos[5] = { ...doc.photos[5], frame: "page" };
     expect(photoArea(doc, 5)).toEqual(page);
     expect(photoArea(doc, 4)).toEqual(computeLayout(doc, 4).photo);
@@ -166,7 +182,7 @@ describe("'페이지 전체' 프레임", () => {
 
   it("사진이 페이지를 꽉 채우고, 넓게 인쇄되니 DPI가 낮아진다", () => {
     const withImage = (frame: FrameShape) => {
-      const doc = docWith("photo-top", frame);
+      const doc = docWith(frame);
       doc.images = { img: { id: "img", name: "a.jpg", width: 4000, height: 6000 } };
       doc.photos[1] = { ...doc.photos[1], imageId: "img" };
       return doc;
@@ -178,21 +194,17 @@ describe("'페이지 전체' 프레임", () => {
   });
 
   it("'페이지 전체'면 날짜 칸만 불투명 판으로 가린다", () => {
-    for (const l of LAYOUTS) {
-      for (const theme of ["clean", "vintage"] as const) {
-        const doc = { ...docWith(l.id), theme };
-        const b = calendarBackdrop(doc, 1)!;
-        expect(b.kind, `${l.id} ${theme}`).toBe("cells");
-        expect(b.rect).toEqual(dateCellsArea(doc, 1));
-      }
+    for (const theme of ["clean", "vintage", "handwriting"] as const) {
+      const doc = { ...docWith(), theme };
+      expect(calendarBackdrop(doc, 1), theme).toEqual(dateCellsArea(doc, 1));
     }
   });
 
   it("날짜 칸 판은 월 제목과 요일 줄을 덮지 않는다(그쪽은 사진이 보인다)", () => {
     for (const theme of ["clean", "vintage", "handwriting"] as const) {
-      const doc = { ...docWith("photo-top"), theme };
+      const doc = { ...docWith(), theme };
       const { header, grid } = computeLayout(doc, 1);
-      const cells = calendarBackdrop(doc, 1)!.rect;
+      const cells = calendarBackdrop(doc, 1)!;
       expect(cells.y).toBeGreaterThan(grid!.y); // 요일 줄 아래부터
       expect(cells.y).toBeGreaterThanOrEqual(header!.y + header!.h);
       expect(cells.y + cells.h).toBeCloseTo(grid!.y + grid!.h); // 격자 끝까지
@@ -202,22 +214,18 @@ describe("'페이지 전체' 프레임", () => {
   });
 
   it("손그림 테마는 손그림 격자와 같은 날짜 칸 영역을 쓴다", () => {
-    const doc = { ...docWith("photo-top"), theme: "vintage" as const };
+    const doc = { ...docWith(), theme: "vintage" as const };
     expect(dateCellsArea(doc, 1)).toEqual(handdrawnGridGeometry(computeLayout(doc, 1).grid!, 5).grid);
   });
 
   it("표지에는 날짜가 없어서 판도 없다(전체 투명)", () => {
-    expect(calendarBackdrop(docWith("photo-top"), 0)).toBeNull();
-    expect(calendarBackdrop(docWith("full-bleed"), 0)).toBeNull();
+    expect(calendarBackdrop(docWith(), 0)).toBeNull();
   });
 
-  it("다른 프레임의 전면 사진 레이아웃은 기존처럼 판(panel)이 있다", () => {
-    const doc = docWith("full-bleed", "rect");
-    expect(calendarBackdrop(doc, 1)).toEqual({ rect: computeLayout(doc, 1).panel, kind: "panel" });
-  });
-
-  it("판이 없는 레이아웃은 그대로 판이 없다", () => {
-    expect(calendarBackdrop(docWith("photo-top", "rect"), 1)).toBeNull();
+  it("다른 프레임에는 판이 없다", () => {
+    for (const f of FRAMES.filter((f) => f.id !== "page")) {
+      for (let i = 0; i <= 12; i++) expect(calendarBackdrop(docWith(f.id), i)).toBeNull();
+    }
   });
 });
 
@@ -226,16 +234,11 @@ describe("날짜 칸도 투명하게 옵션", () => {
 
   it("기본값은 꺼짐(날짜 칸 불투명)", () => {
     expect(defaultDoc().transparentCells).toBe(false);
-    expect(calendarBackdrop(doc(), 1)?.kind).toBe("cells");
+    expect(calendarBackdrop(doc(), 1)).toEqual(dateCellsArea(doc(), 1));
   });
 
   it("켜면 날짜 칸 판도 없어진다", () => {
-    for (const layout of LAYOUTS) expect(calendarBackdrop(doc({ transparentCells: true, layout: layout.id }), 1)).toBeNull();
-  });
-
-  it("'페이지 전체'가 아닌 프레임에는 영향이 없다", () => {
-    const d = doc({ frame: "rect", layout: "full-bleed", transparentCells: true });
-    expect(calendarBackdrop(d, 1)?.kind).toBe("panel");
+    for (let i = 0; i <= 12; i++) expect(calendarBackdrop(doc({ transparentCells: true }), i)).toBeNull();
   });
 
   it("usesPageFrame: 기본 프레임이나 페이지별 프레임 중 하나라도 '페이지 전체'면 true", () => {

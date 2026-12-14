@@ -2,7 +2,7 @@ import { isoDate, lunarText, monthLabel, monthWeeks, toLunar, weekdayHeaders } f
 import { framePath } from "./frames";
 import { drawPaper, inkLine, rng } from "./handdrawn";
 import { calendarBackdrop, cleanGridGeometry, computeLayout, frameOf, handdrawnGridGeometry, photoPlacement } from "./layout";
-import { KOREAN_FALLBACK_FONT, NOTES_FONT, THEMES } from "./presets";
+import { KOREAN_FALLBACK_FONT, THEMES } from "./presets";
 import type { CalendarDoc, Holiday, Rect } from "./types";
 
 export interface RenderOptions {
@@ -26,7 +26,7 @@ export function pageSizePx(doc: CalendarDoc, pxPerMm: number) {
 
 /** 페이지에 쓰이는 모든 웹폰트 */
 export function docFonts(doc: CalendarDoc) {
-  return [doc.fonts.title, doc.fonts.body, KOREAN_FALLBACK_FONT, ...(THEMES[doc.theme].grid === "handdrawn" && doc.showNotes ? [NOTES_FONT] : [])];
+  return [doc.fonts.title, doc.fonts.body, KOREAN_FALLBACK_FONT];
 }
 
 /** 영문 전용 폰트에 없는 한글은 KOREAN_FALLBACK_FONT로 그려진다 */
@@ -105,19 +105,10 @@ export function renderPage(ctx: Ctx, doc: CalendarDoc, pageIndex: number, opts: 
 
   const backdrop = calendarBackdrop(doc, pageIndex);
   if (backdrop) {
-    const p = backdrop.rect;
-    if (paper) drawPaper(ctx, p, c.background, c.line, seed + 50);
-    else if (backdrop.kind === "cells" || theme.grid === "handdrawn") {
+    if (paper) drawPaper(ctx, backdrop, c.background, c.line, seed + 50);
+    else {
       ctx.fillStyle = c.background;
-      ctx.fillRect(p.x, p.y, p.w, p.h);
-    } else {
-      ctx.save();
-      ctx.globalAlpha = 0.93;
-      ctx.fillStyle = c.background;
-      ctx.beginPath();
-      ctx.roundRect(p.x, p.y, p.w, p.h, Math.min(p.w, p.h) * 0.04);
-      ctx.fill();
-      ctx.restore();
+      ctx.fillRect(backdrop.x, backdrop.y, backdrop.w, backdrop.h);
     }
   }
 
@@ -393,38 +384,6 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
     });
   });
 
-  if (doc.showNotes) drawNotesLabel(ctx, doc, weeks, g, cellW, cellH, pad);
-}
-
-/** 첫 번째 빈 칸(없으면 마지막 빈 칸)의 왼쪽 위에 검은 NOTES 라벨 */
-function drawNotesLabel(ctx: Ctx, doc: CalendarDoc, weeks: (number | null)[][], g: Rect, cellW: number, cellH: number, pad: number) {
-  let cell: [number, number] | null = null;
-  const lead = weeks[0].indexOf(null);
-  if (lead !== -1 && weeks[0][0] === null) cell = [0, 0];
-  else {
-    const last = weeks[weeks.length - 1];
-    const trail = last.lastIndexOf(null);
-    if (trail !== -1) cell = [weeks.length - 1, last.indexOf(null)];
-  }
-  if (!cell) return;
-
-  const [wi, di] = cell;
-  const size = Math.min(cellH, cellW) * 0.13;
-  ctx.font = font(400, size, NOTES_FONT);
-  const gap = size * 0.12;
-  const textW = [..."NOTES"].reduce((a, ch) => a + ctx.measureText(ch).width, 0) + gap * 4;
-  const w = textW + size * 0.9;
-  const h = size * 1.6;
-  ctx.save();
-  ctx.translate(g.x + di * cellW + pad, g.y + wi * cellH + pad);
-  ctx.rotate(-0.018);
-  ctx.fillStyle = doc.colors.line;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = doc.colors.background;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  spacedText(ctx, "NOTES", w / 2, h / 2 + size * 0.04, gap);
-  ctx.restore();
 }
 
 /** 폰트를 미리 불러올 때 쓸, 페이지에 들어갈 수 있는 모든 글자 */
