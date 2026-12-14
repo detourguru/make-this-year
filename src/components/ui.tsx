@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { framePath, shapeBox } from "@/lib/frames";
 import type { FrameShape } from "@/lib/types";
 
@@ -40,6 +40,17 @@ export function HelpTip({
     setPos({ x, y: side === "bottom" ? r.bottom + 8 : r.top - 8 });
   };
   const hide = () => setPos(null);
+  const open = pos !== null;
+
+  // 휴대폰에서는 탭해도 버튼에 포커스가 안 갈 수 있어서, 탭으로 열고 바깥을 탭하면 닫는다
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.parentElement?.contains(e.target as Node)) setPos(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
 
   return (
     <span className="inline-flex" onMouseEnter={show} onMouseLeave={hide}>
@@ -50,7 +61,10 @@ export function HelpTip({
         aria-describedby={id}
         onFocus={show}
         onBlur={hide}
-        onClick={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.preventDefault();
+          show();
+        }}
         className={`flex shrink-0 items-center justify-center rounded-full border border-stone-300 leading-none text-stone-400 hover:border-stone-500 hover:text-stone-700 ${
           size === "md" ? "size-6 text-[12px]" : "size-4 text-[10px]"
         }`}

@@ -35,98 +35,100 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
   const level = dpiLevel(dpi);
 
   return (
-    <div className="relative flex h-14 shrink-0 items-center gap-x-5 border-t border-stone-200 bg-white px-5 py-3 text-[13px]">
-      <strong className="w-16 shrink-0 text-stone-900">{page === 0 ? "표지" : monthLabel(page, "ko")}</strong>
+    <div className="relative h-14 shrink-0 border-t border-stone-200 bg-white text-[13px]">
+      {/* 좁은 화면에서는 줄바꿈 대신 가로로 스크롤해서 높이가 항상 같다 */}
+      <div data-testid="toolbar-scroller" className="flex h-full items-center gap-x-4 overflow-x-auto px-3 whitespace-nowrap md:gap-x-5 md:px-5">
+        <strong className="w-12 shrink-0 text-stone-900 md:w-16">{page === 0 ? "표지" : monthLabel(page, "ko")}</strong>
 
-      <div className="flex items-center gap-1.5">
-        <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg bg-stone-900 px-3 py-1.5 text-white hover:bg-stone-700">
-          {hasImage ? "사진 바꾸기" : "사진 올리기"}
-        </button>
-        <button
-          type="button"
-          onClick={() => removeImage(page)}
-          disabled={!hasImage}
-          className="rounded-lg border border-stone-200 px-3 py-1.5 text-stone-600 hover:border-stone-400 disabled:opacity-40 disabled:hover:border-stone-200"
-        >
-          삭제
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onUpload(f);
-            e.target.value = "";
-          }}
-        />
-      </div>
-
-      {/* 사진이 없어도 자리를 지켜서 툴바 높이와 배치가 바뀌지 않게 한다 */}
-      <fieldset disabled={!hasImage} className="contents">
-        <label className={`flex items-center gap-2 text-stone-600 ${hasImage ? "" : "opacity-40"}`}>
-          크기
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg bg-stone-900 px-3 py-1.5 text-white hover:bg-stone-700">
+            {hasImage ? "사진 바꾸기" : "사진 올리기"}
+          </button>
+          <button
+            type="button"
+            onClick={() => removeImage(page)}
+            disabled={!hasImage}
+            className="rounded-lg border border-stone-200 px-3 py-1.5 text-stone-600 hover:border-stone-400 disabled:opacity-40 disabled:hover:border-stone-200"
+          >
+            삭제
+          </button>
           <input
-            type="range"
-            min={ZOOM_MIN}
-            max={ZOOM_MAX}
-            step={0.01}
-            value={slot.scale}
-            onChange={(e) => updateSlot(page, { scale: +e.target.value })}
-            className="w-32 accent-stone-900"
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onUpload(f);
+              e.target.value = "";
+            }}
           />
-          <span className="w-10 tabular-nums text-stone-500">{Math.round(slot.scale * 100)}%</span>
+        </div>
+
+        {/* 사진이 없어도 자리를 지켜서 툴바 높이와 배치가 바뀌지 않게 한다 */}
+        <fieldset disabled={!hasImage} className="contents">
+          <label className={`flex items-center gap-2 text-stone-600 ${hasImage ? "" : "opacity-40"}`}>
+            크기
+            <input
+              type="range"
+              min={ZOOM_MIN}
+              max={ZOOM_MAX}
+              step={0.01}
+              value={slot.scale}
+              onChange={(e) => updateSlot(page, { scale: +e.target.value })}
+              className="w-24 accent-stone-900 md:w-32"
+            />
+            <span className="w-10 tabular-nums text-stone-500">{Math.round(slot.scale * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => updateSlot(page, { scale: 1, offsetX: 0, offsetY: 0 })}
+              className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline disabled:no-underline"
+            >
+              맞춤
+            </button>
+          </label>
+        </fieldset>
+
+        <div className="flex items-center gap-1">
+          <span className="mr-1 text-stone-600">프레임</span>
           <button
             type="button"
-            onClick={() => updateSlot(page, { scale: 1, offsetX: 0, offsetY: 0 })}
-            className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline disabled:no-underline"
+            onClick={() => updateSlot(page, { frame: null })}
+            className={`rounded-md px-2 py-1 ${slot.frame === null ? "bg-stone-900 text-white" : "text-stone-500 hover:bg-stone-100"}`}
           >
-            맞춤
+            기본
           </button>
-        </label>
-      </fieldset>
+          {FRAMES.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              title={f.label}
+              aria-label={f.label}
+              onClick={() => updateSlot(page, { frame: f.id })}
+              className={`rounded-md p-1 ${
+                slot.frame === f.id ? "bg-stone-900 text-white" : frameOf(doc, page) === f.id ? "text-stone-900" : "text-stone-300 hover:text-stone-600"
+              }`}
+            >
+              <FrameIcon shape={f.id} className="size-5" />
+            </button>
+          ))}
+        </div>
 
-      <div className="flex items-center gap-1">
-        <span className="mr-1 text-stone-600">프레임</span>
-        <button
-          type="button"
-          onClick={() => updateSlot(page, { frame: null })}
-          className={`rounded-md px-2 py-1 ${slot.frame === null ? "bg-stone-900 text-white" : "text-stone-500 hover:bg-stone-100"}`}
+        <span
+          title={level ? DPI_TEXT[level] : "사진을 올리면 인쇄 해상도를 알려드려요"}
+          className={`rounded-full px-2.5 py-1 text-[12px] tabular-nums ${level ? DPI_STYLE[level] : "bg-stone-100 text-stone-400"}`}
         >
-          기본
-        </button>
-        {FRAMES.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            title={f.label}
-            aria-label={f.label}
-            onClick={() => updateSlot(page, { frame: f.id })}
-            className={`rounded-md p-1 ${
-              slot.frame === f.id ? "bg-stone-900 text-white" : frameOf(doc, page) === f.id ? "text-stone-900" : "text-stone-300 hover:text-stone-600"
-            }`}
-          >
-            <FrameIcon shape={f.id} className="size-5" />
-          </button>
-        ))}
+          {level ? `${dpi} DPI · ${DPI_SHORT[level]}` : "— DPI"}
+        </span>
+
+        <span className="ml-auto pl-2">
+          <HelpTip label="사진 편집 도움말" side="top" size="md">
+            사진을 드래그해서 옮기고, 휠·두 손가락 핀치·크기 슬라이더로 확대·축소하세요. 편집 화면에 사진 파일을 끌어다 놓아도 올라가요.
+            <br />
+            DPI는 실제 인쇄 해상도예요. 220 이상이면 좋고, 150 미만이면 흐려 보일 수 있어요.
+          </HelpTip>
+        </span>
       </div>
-
-      <span
-        title={level ? DPI_TEXT[level] : "사진을 올리면 인쇄 해상도를 알려드려요"}
-        className={`rounded-full px-2.5 py-1 text-[12px] tabular-nums ${level ? DPI_STYLE[level] : "bg-stone-100 text-stone-400"}`}
-      >
-        {level ? `${dpi} DPI · ${DPI_SHORT[level]}` : "— DPI"}
-      </span>
-
-      <span className="ml-auto">
-        <HelpTip label="사진 편집 도움말" side="top" size="md">
-          사진을 드래그해서 옮기고, 휠이나 크기 슬라이더로 확대·축소하세요. 편집 화면에 사진 파일을 끌어다 놓아도 올라가요.
-          <br />
-          DPI는 실제 인쇄 해상도예요. 220 이상이면 좋고, 150 미만이면 흐려 보일 수 있어요.
-        </HelpTip>
-      </span>
-
       {error && (
         <span role="alert" className="absolute bottom-full left-5 mb-2 rounded-md bg-red-600 px-2.5 py-1 text-[12px] text-white shadow">
           {error}

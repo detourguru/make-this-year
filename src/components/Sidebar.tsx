@@ -7,16 +7,52 @@ import type { CalendarDoc, ThemeId } from "@/lib/types";
 import { CustomHolidaySection } from "./CustomHolidays";
 import { Field, FramePicker, inputClass, NumberInput, Section, Segmented, Toggle } from "./ui";
 
-export function Sidebar() {
+/** 모바일 기준이 되는 Tailwind md 브레이크포인트 */
+export const DESKTOP_QUERY = "(min-width: 768px)";
+
+/**
+ * 설정 사이드바. 접고 펼 수 있다.
+ * 모바일: 왼쪽에서 나오는 서랍(배경을 누르거나 ✕로 닫음) / 데스크톱: 왼쪽에 붙고, 접으면 사라진다.
+ */
+export function Sidebar({ open = true, onClose }: { open?: boolean; onClose?: () => void }) {
   return (
-    <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white">
+    <>
+      {open && onClose && (
+        <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={onClose} aria-hidden data-testid="sidebar-backdrop" />
+      )}
+      <aside
+        id="settings-sidebar"
+        aria-label="설정"
+        aria-hidden={!open}
+        inert={!open}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[86vw] max-w-80 flex-col overflow-y-auto border-r border-stone-200 bg-white shadow-xl transition-transform md:static md:z-auto md:w-80 md:max-w-none md:shrink-0 md:shadow-none md:transition-none ${
+          open ? "translate-x-0" : "-translate-x-full md:hidden"
+        }`}
+      >
+        {onClose && (
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-5 py-3 md:hidden">
+            <span className="text-[14px] font-semibold">설정</span>
+            <button type="button" onClick={onClose} aria-label="설정 닫기" className="rounded-md px-2 py-1 text-stone-500 hover:bg-stone-100">
+              ✕
+            </button>
+          </div>
+        )}
+        <SidebarSections />
+      </aside>
+    </>
+  );
+}
+
+function SidebarSections() {
+  return (
+    <>
       <BasicSection />
       <CoverSection />
       <CalendarSection />
       <DesignSection />
       <CustomHolidaySection />
       <ResetSection />
-    </aside>
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { distance, pinchScale, type Point } from "@/lib/gesture";
 import { photoPlacement } from "@/lib/layout";
 import { pageSizePx, renderPage } from "@/lib/render";
 import { useAssets, useDoc } from "@/lib/store";
@@ -24,6 +25,9 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
   const [hoverPhoto, setHoverPhoto] = useState(false);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  // 화면을 누르고 있는 손가락(포인터)들. 두 개면 핀치로 확대·축소한다.
+  const pointers = useRef(new Map<number, Point>());
+  const pinch = useRef<{ dist: number; scale: number } | null>(null);
 
   const doc = useDoc((s) => s.doc);
   const updateSlot = useDoc((s) => s.updateSlot);
@@ -102,32 +106,59 @@ export function PageCanvas({ pageIndex, interactive, debounceMs = 0 }: Props) {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [interactive]);
 
+  const endPointer = (id: number) => {
+    pointers.current.delete(id);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 0) {
+      drag.current = null;
+      setDragging(false);
+    } else if (pointers.current.size === 1 && !drag.current) {
+      // 핀치하던 손가락 하나만 남으면 그 손가락으로 이어서 드래그
+      const [p] = [...pointers.current.values()];
+      const slot = doc.photos[pageIndex];
+      drag.current = { ...toMm({ clientX: p.x, clientY: p.y }), ox: slot.offsetX, oy: slot.offsetY };
+    }
+  };
+
   const handlers = interactive
     ? {
         onPointerDown: (e: React.PointerEvent) => {
-          if (!hitPhoto(e)) return;
-          const slot = doc.photos[pageIndex];
-          drag.current = { ...toMm(e), ox: slot.offsetX, oy: slot.offsetY };
-          setDragging(true);
+          if (!photoBox()) return;
+          if (pointers.current.size === 0 && !hitPhoto(e)) return;
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           e.currentTarget.setPointerCapture(e.pointerId);
+          const slot = doc.photos[pageIndex];
+          if (pointers.current.size === 2) {
+            // 두 번째 손가락: 드래그를 멈추고 핀치 시작
+            const [a, b] = [...pointers.current.values()];
+            pinch.current = { dist: distance(a, b), scale: slot.scale };
+            drag.current = null;
+          } else if (pointers.current.size === 1) {
+            drag.current = { ...toMm(e), ox: slot.offsetX, oy: slot.offsetY };
+          }
+          setDragging(true);
         },
         onPointerMove: (e: React.PointerEvent) => {
-          if (!drag.current) {
+          if (!pointers.current.has(e.pointerId)) {
             setHoverPhoto(hitPhoto(e));
             return;
           }
-          const b = photoBox();
-          if (!b) return;
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pinch.current && pointers.current.size >= 2) {
+            const [a, b] = [...pointers.current.values()];
+            updateSlot(pageIndex, { scale: pinchScale(pinch.current.scale, pinch.current.dist, distance(a, b), ZOOM_MIN, ZOOM_MAX) });
+            return;
+          }
+          const box = photoBox();
+          if (!drag.current || !box) return;
           const p = toMm(e);
           updateSlot(pageIndex, {
-            offsetX: drag.current.ox + (p.x - drag.current.x) / b.w,
-            offsetY: drag.current.oy + (p.y - drag.current.y) / b.h,
+            offsetX: drag.current.ox + (p.x - drag.current.x) / box.w,
+            offsetY: drag.current.oy + (p.y - drag.current.y) / box.h,
           });
         },
-        onPointerUp: () => {
-          drag.current = null;
-          setDragging(false);
-        },
+        onPointerUp: (e: React.PointerEvent) => endPointer(e.pointerId),
+        onPointerCancel: (e: React.PointerEvent) => endPointer(e.pointerId),
         onPointerLeave: () => setHoverPhoto(false),
       }
     : {};

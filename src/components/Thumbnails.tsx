@@ -12,7 +12,7 @@ export function Thumbnails() {
   const setPage = useDoc((s) => s.setPage);
 
   return (
-    <div className="flex gap-3 overflow-x-auto border-t border-stone-200 bg-stone-50 px-5 py-3">
+    <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-stone-200 bg-stone-50 px-3 py-2 md:gap-3 md:px-5 md:py-3">
       {pageIndexes(doc).map((i) => {
         const level = dpiLevel(effectiveDpi(doc, i));
         const empty = !doc.photos[i].imageId;
@@ -23,7 +23,7 @@ export function Thumbnails() {
             onClick={() => setPage(i)}
             className={`flex shrink-0 flex-col items-center gap-1 rounded-lg p-1.5 transition ${i === page ? "bg-stone-200" : "hover:bg-stone-100"}`}
           >
-            <div className="h-24 w-20">
+            <div className="h-16 w-14 md:h-24 md:w-20">
               <PageCanvas pageIndex={i} debounceMs={250} />
             </div>
             <span className="flex items-center gap-1 text-[11px] text-stone-600">

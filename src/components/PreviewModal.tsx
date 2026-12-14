@@ -138,7 +138,7 @@ export function PreviewModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-stone-900/95" role="dialog" aria-modal aria-label="미리보기">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-white/10 px-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-white/10 px-2 py-1.5 md:h-12 md:flex-nowrap md:px-3 md:py-0">
         <button type="button" className={btn} onClick={() => go(-1)} disabled={pages.indexOf(page) === 0} aria-label="이전 페이지">
           ←
         </button>
@@ -147,7 +147,7 @@ export function PreviewModal({ onClose }: { onClose: () => void }) {
           →
         </button>
 
-        <div className="mx-auto flex items-center gap-1">
+        <div className="order-last flex w-full items-center justify-center gap-1 md:order-none md:mx-auto md:w-auto">
           <button type="button" className={btn} onClick={() => zoomTo(zoom / 1.25)} aria-label="축소">
             −
           </button>
@@ -170,7 +170,7 @@ export function PreviewModal({ onClose }: { onClose: () => void }) {
           <br />
           ←→: 페이지 이동 · 0: 화면에 맞춤 · Esc: 닫기
         </HelpTip>
-        <button type="button" className={`${btn} ml-2`} onClick={onClose} aria-label="닫기">
+        <button type="button" className={`${btn} ml-auto md:ml-2`} onClick={onClose} aria-label="닫기">
           ✕
         </button>
       </div>

@@ -8,7 +8,7 @@ import { useAssetLoader, useHydrated } from "./hooks";
 import { PageCanvas } from "./PageCanvas";
 import { PhotoToolbar } from "./PhotoToolbar";
 import { PreviewModal } from "./PreviewModal";
-import { Sidebar } from "./Sidebar";
+import { DESKTOP_QUERY, Sidebar } from "./Sidebar";
 import { Thumbnails } from "./Thumbnails";
 
 export function Editor() {
@@ -26,6 +26,8 @@ function EditorInner() {
   const setImage = useDoc((s) => s.setImage);
   const [exporting, setExporting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  // 데스크톱은 펼친 채, 모바일은 접은 채로 시작
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,22 +43,43 @@ function EditorInner() {
 
   return (
     <div className="flex h-dvh flex-col bg-stone-100 text-stone-900">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-stone-200 bg-white px-5">
-        <h1 className="text-[15px] font-semibold tracking-tight">
-          Make This Year <span className="ml-1 font-normal text-stone-400">{year} 달력 만들기</span>
-        </h1>
-        <div className="flex items-center gap-2">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-stone-200 bg-white px-3 md:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((o) => !o)}
+            aria-expanded={sidebarOpen}
+            aria-controls="settings-sidebar"
+            aria-label="설정"
+            data-testid="settings-toggle"
+            className={`flex items-center gap-1.5 -ml-1 rounded-lg p-1.5 leading-none text-stone-800 transition md:border md:px-2.5 md:py-2 md:text-[13px] ${
+              sidebarOpen
+                ? "md:border-stone-900 md:bg-stone-900 md:text-white"
+                : "md:border-stone-200 md:text-stone-700 md:hover:border-stone-400"
+            }`}
+          >
+            {/* 글리프(☰)는 폰트마다 기준선이 달라 제목과 어긋나서 SVG로 그린다 */}
+            <svg aria-hidden data-testid="hamburger-icon" viewBox="0 0 20 20" className="block size-5 md:size-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+              <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+            </svg>
+            <span className="hidden md:inline">설정</span>
+          </button>
+          <h1 className="truncate text-[15px] font-semibold tracking-tight">
+            Make This Year <span className="ml-1 hidden font-normal text-stone-400 sm:inline">{year} 달력 만들기</span>
+          </h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
           <button
             type="button"
             onClick={() => setPreviewing(true)}
-            className="rounded-lg border border-stone-200 px-4 py-2 text-[13px] text-stone-700 hover:border-stone-400"
+            className="rounded-lg border border-stone-200 px-3 py-2 text-[13px] text-stone-700 hover:border-stone-400 md:px-4"
           >
             미리보기
           </button>
           <button
             type="button"
             onClick={() => setExporting(true)}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-[13px] font-medium text-white hover:bg-stone-700"
+            className="rounded-lg bg-stone-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-stone-700 md:px-4"
           >
             내보내기
           </button>
@@ -64,10 +87,10 @@ function EditorInner() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar />
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <main className="flex min-w-0 flex-1 flex-col">
           <div
-            className={`relative min-h-0 flex-1 p-8 ${dropping ? "bg-stone-200" : ""}`}
+            className={`relative min-h-0 flex-1 p-2 md:p-8 ${dropping ? "bg-stone-200" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setDropping(true);
