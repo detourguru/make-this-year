@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultDoc, THEMES } from "../presets";
-import { dateStyle, handdrawnGridGeometry, isDrawable } from "../render";
+import { dateStyle, handdrawnGridGeometry, isDrawable, subTextSizes, wrapLines } from "../render";
 import type { Holiday } from "../types";
 
 const doc = defaultDoc();
@@ -81,5 +81,53 @@ describe("isDrawable (닫힌 ImageBitmap 'detached' 오류 회귀)", () => {
     vi.stubGlobal("ImageBitmap", FakeBitmap);
     expect(isDrawable({ width: 10, height: 10 } as unknown as HTMLCanvasElement)).toBe(true);
     expect(isDrawable(undefined)).toBe(false);
+  });
+});
+
+describe("날짜 아래 보조 글자 크기", () => {
+  it("손그림 테마: A4 기준 기념일 이름이 2.5mm(약 7pt) 이상", () => {
+    // A4 사진 위 레이아웃의 날짜 숫자 크기 ≈ 5.3mm
+    const s = subTextSizes(5.3, "handdrawn");
+    expect(s.name).toBeGreaterThanOrEqual(2.5);
+    expect(s.lunar).toBeGreaterThanOrEqual(2.2);
+  });
+
+  it("이전보다 커졌다 (이름 0.42→0.55, 음력 0.36→0.45 / 깔끔 0.36→0.45, 0.32→0.38)", () => {
+    expect(subTextSizes(10, "handdrawn")).toEqual({ name: 5.5, lunar: 4.5 });
+    expect(subTextSizes(10, "clean").name).toBeCloseTo(4.5);
+    expect(subTextSizes(10, "clean").lunar).toBeCloseTo(3.8);
+  });
+
+  it("이름이 음력보다 크고 숫자보다 작다", () => {
+    for (const g of ["clean", "handdrawn"] as const) {
+      const s = subTextSizes(10, g);
+      expect(s.name).toBeGreaterThan(s.lunar);
+      expect(s.name).toBeLessThan(10);
+    }
+  });
+});
+
+describe("wrapLines", () => {
+  // 글자 하나 = 폭 1
+  const ctx = { measureText: (t: string) => ({ width: [...t].length }) as TextMetrics };
+
+  it("들어가면 한 줄", () => {
+    expect(wrapLines(ctx, "어린이날", 10, 2)).toEqual(["어린이날"]);
+  });
+
+  it("넘치면 두 줄로 나누고 줄 앞뒤 공백을 지운다", () => {
+    expect(wrapLines(ctx, "설날 연휴 · 엄마 생일", 7, 2)).toEqual(["설날 연휴 ·", "엄마 생일"]);
+  });
+
+  it("두 줄도 넘치면 마지막 줄 끝을 …으로 줄인다", () => {
+    const lines = wrapLines(ctx, "가나다라마바사아자차카타파하", 5, 2);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe("가나다라마");
+    expect(lines[1].endsWith("…")).toBe(true);
+    expect(ctx.measureText(lines[1]).width).toBeLessThanOrEqual(5);
+  });
+
+  it("딱 두 줄에 맞으면 …을 붙이지 않는다", () => {
+    expect(wrapLines(ctx, "가나다라", 2, 2)).toEqual(["가나", "다라"]);
   });
 });

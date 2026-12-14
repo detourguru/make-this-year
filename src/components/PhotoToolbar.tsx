@@ -5,7 +5,7 @@ import { monthLabel } from "@/lib/calendar";
 import { dpiLevel, effectiveDpi, frameOf } from "@/lib/layout";
 import { FRAMES } from "@/lib/presets";
 import { useDoc } from "@/lib/store";
-import { FrameIcon } from "./ui";
+import { FrameIcon, HelpTip } from "./ui";
 import { ZOOM_MAX, ZOOM_MIN } from "./PageCanvas";
 
 const DPI_STYLE = {
@@ -119,22 +119,12 @@ export function PhotoToolbar({ onUpload, error }: { onUpload: (file: File) => vo
         {level ? `${dpi} DPI · ${DPI_SHORT[level]}` : "— DPI"}
       </span>
 
-      <span className="group relative ml-auto">
-        <button
-          type="button"
-          aria-label="사진 편집 도움말"
-          className="flex size-6 items-center justify-center rounded-full border border-stone-300 text-[12px] text-stone-500 hover:border-stone-500 hover:text-stone-800"
-        >
-          ?
-        </button>
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 w-64 rounded-lg bg-stone-900 px-3 py-2 text-[12px] leading-relaxed text-white opacity-0 shadow-lg transition group-focus-within:opacity-100 group-hover:opacity-100"
-        >
+      <span className="ml-auto">
+        <HelpTip label="사진 편집 도움말" side="top" size="md">
           사진을 드래그해서 옮기고, 휠이나 크기 슬라이더로 확대·축소하세요. 편집 화면에 사진 파일을 끌어다 놓아도 올라가요.
           <br />
           DPI는 실제 인쇄 해상도예요. 220 이상이면 좋고, 150 미만이면 흐려 보일 수 있어요.
-        </span>
+        </HelpTip>
       </span>
 
       {error && (

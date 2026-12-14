@@ -7,6 +7,7 @@ import { loadOriginal } from "@/lib/images";
 import { pageSizePx, renderPage } from "@/lib/render";
 import { useAssets, useDoc } from "@/lib/store";
 import { useHolidayMap } from "./hooks";
+import { HelpTip } from "./ui";
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 8;
@@ -162,7 +163,13 @@ export function PreviewModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <span className="hidden text-[11px] text-stone-400 md:inline">⌘/Ctrl+휠 확대 · 드래그 이동 · ←→ 페이지</span>
+        <HelpTip label="미리보기 단축키">
+          ⌘/Ctrl+휠 또는 +/−: 확대·축소
+          <br />
+          더블클릭: 맞춤 ↔ 확대 · 드래그: 이동
+          <br />
+          ←→: 페이지 이동 · 0: 화면에 맞춤 · Esc: 닫기
+        </HelpTip>
         <button type="button" className={`${btn} ml-2`} onClick={onClose} aria-label="닫기">
           ✕
         </button>

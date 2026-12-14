@@ -113,11 +113,17 @@ function CalendarSection() {
           onChange={(lunar) => update({ lunar })}
         />
       </Field>
-      <Toggle label="공휴일 이름 표시" checked={doc.showHolidayNames} onChange={(showHolidayNames) => update({ showHolidayNames })} />
-      <p className="text-[11px] text-stone-500">
-        공휴일:{" "}
-        {source === "api" ? "공공데이터포털 특일정보" : source === "computed" ? "내장 계산값 (임시공휴일·선거일 제외)" : "불러오는 중…"}
-      </p>
+      <Toggle
+        label="공휴일 이름 표시"
+        checked={doc.showHolidayNames}
+        onChange={(showHolidayNames) => update({ showHolidayNames })}
+        help={
+          <>
+            공휴일 출처:{" "}
+            {source === "api" ? "공공데이터포털 특일정보" : source === "computed" ? "내장 계산값 (임시공휴일·선거일 제외)" : "불러오는 중…"}
+          </>
+        }
+      />
     </Section>
   );
 }
@@ -141,7 +147,19 @@ function DesignSection() {
 
   return (
     <Section title="디자인">
-      <Field label="달력 테마" hint="테마를 고르면 폰트와 색상이 같이 바뀌어요. 그다음 따로 조정할 수 있어요.">
+      <Field
+        label="달력 테마"
+        hint={
+          <>
+            테마를 고르면 폰트와 색상이 같이 바뀌어요. 그다음 따로 조정할 수 있어요.
+            {(Object.keys(THEMES) as ThemeId[]).map((id) => (
+              <span key={id} className="mt-1 block">
+                · {THEMES[id].label}: {THEMES[id].description}
+              </span>
+            ))}
+          </>
+        }
+      >
         <div className="flex flex-col gap-1">
           {(Object.keys(THEMES) as ThemeId[]).map((id) => {
             const t = THEMES[id];
@@ -149,6 +167,7 @@ function DesignSection() {
               <button
                 key={id}
                 type="button"
+                title={t.description}
                 onClick={() => useDoc.setState((s) => ({ doc: applyTheme(s.doc, id) }))}
                 className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left transition ${
                   doc.theme === id ? "border-stone-900 bg-stone-50" : "border-stone-200 hover:border-stone-400"
@@ -159,10 +178,7 @@ function DesignSection() {
                     <span key={i} className="h-6 w-3" style={{ background: col }} />
                   ))}
                 </span>
-                <span className="flex flex-col">
-                  <span className={`text-[13px] ${doc.theme === id ? "font-medium text-stone-900" : "text-stone-700"}`}>{t.label}</span>
-                  <span className="text-[11px] text-stone-500">{t.description}</span>
-                </span>
+                <span className={`text-[13px] ${doc.theme === id ? "font-medium text-stone-900" : "text-stone-700"}`}>{t.label}</span>
               </button>
             );
           })}

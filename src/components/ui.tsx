@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { framePath, shapeBox } from "@/lib/frames";
 import type { FrameShape } from "@/lib/types";
 
@@ -13,12 +13,72 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
+const TIP_WIDTH = 240;
+
+/**
+ * ? 아이콘에 마우스를 올리거나 포커스하면 뜨는 도움말.
+ * 사이드바처럼 스크롤되는 영역에서 잘리지 않도록 화면 기준(fixed)으로 띄우고 화면 안으로 당긴다.
+ */
+export function HelpTip({
+  children,
+  label = "도움말",
+  side = "bottom",
+  size = "sm",
+}: {
+  children: ReactNode;
+  label?: string;
+  side?: "top" | "bottom";
+  size?: "sm" | "md";
+}) {
+  const id = useId();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+
+  const show = () => {
+    const r = ref.current!.getBoundingClientRect();
+    const x = Math.min(Math.max(8, r.left + r.width / 2 - TIP_WIDTH / 2), window.innerWidth - TIP_WIDTH - 8);
+    setPos({ x, y: side === "bottom" ? r.bottom + 8 : r.top - 8 });
+  };
+  const hide = () => setPos(null);
+
+  return (
+    <span className="inline-flex" onMouseEnter={show} onMouseLeave={hide}>
+      <button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onFocus={show}
+        onBlur={hide}
+        onClick={(e) => e.preventDefault()}
+        className={`flex shrink-0 items-center justify-center rounded-full border border-stone-300 leading-none text-stone-400 hover:border-stone-500 hover:text-stone-700 ${
+          size === "md" ? "size-6 text-[12px]" : "size-4 text-[10px]"
+        }`}
+      >
+        ?
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        style={pos ? { left: pos.x, top: pos.y, width: TIP_WIDTH, transform: side === "top" ? "translateY(-100%)" : undefined } : undefined}
+        className={`pointer-events-none fixed z-[60] rounded-lg bg-stone-900 px-3 py-2 text-[12px] font-normal leading-relaxed text-white shadow-lg ${
+          pos ? "" : "hidden"
+        }`}
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[13px] text-stone-700">{label}</span>
+      <span className="flex items-center gap-1.5 text-[13px] text-stone-700">
+        {label}
+        {hint && <HelpTip label={`${label} 도움말`}>{hint}</HelpTip>}
+      </span>
       {children}
-      {hint && <span className="text-[11px] text-stone-500">{hint}</span>}
     </div>
   );
 }
@@ -103,11 +163,28 @@ export function NumberInput({
   );
 }
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  help,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  help?: ReactNode;
+}) {
+  const id = useId();
   return (
-    <label className="flex cursor-pointer items-center justify-between text-[13px] text-stone-700">
-      {label}
+    <div className="flex items-center justify-between text-[13px] text-stone-700">
+      <span className="flex items-center gap-1.5">
+        <label htmlFor={id} className="cursor-pointer">
+          {label}
+        </label>
+        {help && <HelpTip label={`${label} 도움말`}>{help}</HelpTip>}
+      </span>
       <button
+        id={id}
         type="button"
         role="switch"
         aria-checked={checked}
@@ -116,7 +193,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       >
         <span className={`absolute top-0.5 size-4 rounded-full bg-white transition ${checked ? "left-4.5" : "left-0.5"}`} />
       </button>
-    </label>
+    </div>
   );
 }
 

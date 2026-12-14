@@ -6,6 +6,7 @@ import { dpiLevel, effectiveDpi } from "@/lib/layout";
 import { useAssets, useDoc } from "@/lib/store";
 import { pageIndexes } from "@/lib/export";
 import { computeHolidays } from "@/lib/holidays";
+import { HelpTip } from "./ui";
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const doc = useDoc((s) => s.doc);
@@ -42,13 +43,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   };
 
   const check = (key: "combinedPdf" | "pagePdfs" | "jpgs", label: string, sub: string) => (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-stone-200 px-3 py-2.5 hover:border-stone-400">
-      <input type="checkbox" className="mt-0.5" checked={opts[key]} onChange={(e) => setOpts({ ...opts, [key]: e.target.checked })} />
-      <span className="flex flex-col">
-        <span className="text-[13px] text-stone-900">{label}</span>
-        <span className="text-[11px] text-stone-500">{sub}</span>
-      </span>
-    </label>
+    <div className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2.5 hover:border-stone-400">
+      <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-[13px] text-stone-900">
+        <input type="checkbox" checked={opts[key]} onChange={(e) => setOpts({ ...opts, [key]: e.target.checked })} />
+        {label}
+      </label>
+      <HelpTip label={`${label} 도움말`}>{sub}</HelpTip>
+    </div>
   );
 
   return (

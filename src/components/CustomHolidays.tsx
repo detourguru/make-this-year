@@ -4,7 +4,7 @@ import { useState } from "react";
 import { daysInMonth } from "@/lib/calendar";
 import { useDoc } from "@/lib/store";
 import type { CustomHoliday, DateColorMode } from "@/lib/types";
-import { inputClass, Section } from "./ui";
+import { HelpTip, inputClass, Section } from "./ui";
 
 type Draft = Omit<CustomHoliday, "id">;
 
@@ -71,15 +71,20 @@ export function CustomHolidayForm({ onAdd }: { onAdd: (h: Draft) => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2.5" aria-label="기념일 추가">
-      <Radio
-        name="holiday-calendar"
-        value={form.calendar}
-        options={[
-          { value: "solar", label: "양력" },
-          { value: "lunar", label: "음력" },
-        ]}
-        onChange={(calendar) => set({ calendar })}
-      />
+      <div className="flex items-center gap-2">
+        <Radio
+          name="holiday-calendar"
+          value={form.calendar}
+          options={[
+            { value: "solar", label: "양력" },
+            { value: "lunar", label: "음력" },
+          ]}
+          onChange={(calendar) => set({ calendar })}
+        />
+        <HelpTip label="양력·음력 도움말">
+          음력으로 넣으면 고른 연도의 양력 날짜로 바꿔서 표시해요. 그 달에 없는 음력 30일은 29일로 표시해요.
+        </HelpTip>
+      </div>
       <div className="grid grid-cols-[1fr_1fr_2fr] gap-1.5">
         <select aria-label="월" className={inputClass} value={form.month} onChange={(e) => set({ month: +e.target.value })}>
           {Array.from({ length: 12 }, (_, i) => (
@@ -97,9 +102,6 @@ export function CustomHolidayForm({ onAdd }: { onAdd: (h: Draft) => void }) {
         </select>
         <input className={inputClass} placeholder="이름 (예: 엄마 생일)" value={form.name} onChange={(e) => set({ name: e.target.value })} />
       </div>
-      {form.calendar === "lunar" && (
-        <p className="-mt-1 text-[11px] text-stone-500">음력 날짜를 고른 연도의 양력 날짜로 바꿔서 표시해요.</p>
-      )}
 
       <div className="flex items-center justify-between gap-2">
         <Radio name="holiday-color" value={form.colorMode} options={COLOR_MODES} onChange={(colorMode) => set({ colorMode })} />

@@ -41,8 +41,41 @@ function fitFont(ctx: Ctx, text: string, weight: number, size: number, family: s
   if (w > maxW) ctx.font = font(weight, (size * maxW) / w, family);
 }
 
-function ellipsize(ctx: Ctx, text: string, maxW: number) {
-  if (ctx.measureText(text).width <= maxW) return text;
+type Measure = Pick<CanvasRenderingContext2D, "measureText">;
+
+/** 날짜 숫자 아래 보조 글자 크기. 너무 작아 인쇄에서 안 읽히지 않게 숫자 크기에 비례해서 정한다. */
+export const SUB_TEXT_RATIO = {
+  clean: { name: 0.45, lunar: 0.38 },
+  handdrawn: { name: 0.55, lunar: 0.45 },
+} as const;
+export const LINE_HEIGHT = 1.15;
+
+export function subTextSizes(numSize: number, grid: keyof typeof SUB_TEXT_RATIO) {
+  const r = SUB_TEXT_RATIO[grid];
+  return { name: numSize * r.name, lunar: numSize * r.lunar };
+}
+
+/** 폭에 맞춰 줄을 나눈다(한글은 글자 단위). maxLines를 넘으면 마지막 줄을 …으로 줄인다. */
+export function wrapLines(ctx: Measure, text: string, maxW: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const ch of text) {
+    if (line && ctx.measureText(line + ch).width > maxW) {
+      lines.push(line.trimEnd());
+      line = ch === " " ? "" : ch;
+      if (lines.length === maxLines) break;
+    } else line += ch;
+  }
+  if (lines.length < maxLines && line) lines.push(line.trimEnd());
+  const used = lines.join("").replace(/\s/g, "").length;
+  if (used < text.replace(/\s/g, "").length) {
+    lines[maxLines - 1] = truncate(ctx, lines[maxLines - 1], maxW);
+  }
+  return lines;
+}
+
+/** 끝에 …을 붙여 폭 안에 들어오게 자른다 */
+function truncate(ctx: Measure, text: string, maxW: number) {
   let t = text;
   while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
   return t + "…";
@@ -266,13 +299,16 @@ function drawCleanGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, holid
 
       if (doc.showHolidayNames && hs.length) {
         ctx.fillStyle = st.name;
-        ctx.font = font(400, numSize * 0.36, bf);
-        ctx.fillText(ellipsize(ctx, holidayNames(hs), cellW - pad * 1.5), x + pad, y + cellH * 0.12 + numSize * 1.12);
+        const size = subTextSizes(numSize, "clean").name;
+        ctx.font = font(400, size, bf);
+        wrapLines(ctx, holidayNames(hs), cellW - pad * 1.5, 2).forEach((l, i) =>
+          ctx.fillText(l, x + pad, y + cellH * 0.12 + numSize * 1.12 + i * size * LINE_HEIGHT),
+        );
       }
       if (showLunar(doc, month, day)) {
         ctx.textBaseline = "bottom";
         ctx.fillStyle = c.muted;
-        ctx.font = font(400, numSize * 0.32, bf);
+        ctx.font = font(400, subTextSizes(numSize, "clean").lunar, bf);
         ctx.fillText(lunarText(doc.year, month, day), x + pad, y + cellH * 0.94);
       }
     });
@@ -362,14 +398,17 @@ function drawHanddrawnGrid(ctx: Ctx, doc: CalendarDoc, month: number, r: Rect, h
 
       if (doc.showHolidayNames && hs.length) {
         ctx.fillStyle = st.name;
-        ctx.font = font(400, numSize * 0.42, bf);
-        ctx.fillText(ellipsize(ctx, holidayNames(hs), cellW - pad * 2), right, y + pad * 0.9 + numSize * 1.1);
+        const size = subTextSizes(numSize, "handdrawn").name;
+        ctx.font = font(400, size, bf);
+        wrapLines(ctx, holidayNames(hs), cellW - pad * 2, 2).forEach((l, i) =>
+          ctx.fillText(l, right, y + pad * 0.9 + numSize * 1.1 + i * size * LINE_HEIGHT),
+        );
       }
       if (showLunar(doc, month, day)) {
         ctx.textAlign = "left";
         ctx.textBaseline = "bottom";
         ctx.fillStyle = c.muted;
-        ctx.font = font(400, numSize * 0.36, bf);
+        ctx.font = font(400, subTextSizes(numSize, "handdrawn").lunar, bf);
         ctx.fillText(lunarText(doc.year, month, day), x + pad, y + cellH - pad * 0.7);
       }
     });
