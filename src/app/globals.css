@@ -5,3 +5,17 @@ body {
     -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic",
     sans-serif;
 }
+
+/*
+ * iOS Safari는 글자 크기가 16px보다 작은 입력 칸에 포커스하면 화면을 확대한다.
+ * 터치 기기에서는 입력 칸 글자만 16px로 올려 확대를 막는다.
+ * (maximum-scale=1로 막으면 사용자가 손가락으로 확대하는 것까지 막혀서 쓰지 않는다)
+ * Tailwind의 text-[13px] 같은 클래스보다 우선해야 해서 !important.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
